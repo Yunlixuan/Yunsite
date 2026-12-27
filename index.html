@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>yunliX游戏总站</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+    background: radial-gradient(circle at top, #1b2230, #0d1016 70%);
+    color: #e6e6e6;
+    min-height: 100vh;
+    padding: 28px 18px 60px;
+  }
+  header { max-width: 1000px; margin: 0 auto 28px; text-align: center; }
+  header h1 {
+    font-size: 34px; letter-spacing: 2px;
+    background: linear-gradient(90deg, #ffd166, #ff8a5b, #6bb6ff);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  header p { margin-top: 8px; color: #8b95a7; font-size: 14px; }
+  .grid {
+    max-width: 1000px; margin: 0 auto;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px;
+  }
+  .game-card {
+    background: linear-gradient(160deg, #222938, #161b24);
+    border: 1px solid #2f3a4d; border-radius: 14px;
+    padding: 18px; color: inherit; text-decoration: none;
+    display: flex; flex-direction: column; gap: 10px;
+    transition: all 0.2s; min-height: 170px;
+  }
+  .game-card:hover {
+    transform: translateY(-4px); border-color: #ffd166;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+  }
+  .game-icon { font-size: 34px; }
+  .game-title { font-size: 18px; font-weight: 700; }
+  .game-desc { font-size: 12px; color: #9aa4b5; line-height: 1.5; flex: 1; }
+  .game-tag {
+    align-self: flex-start; font-size: 11px; padding: 3px 9px; border-radius: 999px;
+    background: rgba(255,209,102,0.12); color: #ffd166;
+    border: 1px solid rgba(255,209,102,0.3);
+  }
+  footer { max-width: 1000px; margin: 36px auto 0; text-align: center; color: #5d6678; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎮 我的游戏总站</h1>
+  <p>选一个游戏开始吧 · 支持 iPad / 手机 / 电脑</p>
+</header>
+<div class="grid" id="game-grid"></div>
+<footer>© Yunsite · Powered by GitHub Pages</footer>
+
+<script>
+const GAMES = [
+  {
+    icon: '🃏',
+    title: '前线指挥官 · KARDS Lite',
+    desc: '精简卡牌对战：指挥点、单位部署、攻击反击、简单 AI。',
+    url: './kards-lite/',
+    ready: false,
+    tag: '准备上传'
+  },
+  {
+    icon: '🐍',
+    title: '贪吃蛇',
+    desc: '经典休闲小游戏，之后加入。',
+    url: './snake/',
+    ready: false,
+    tag: '开发中'
+  },
+  {
+    icon: '🔢',
+    title: '2048',
+    desc: '数字合成益智游戏，之后加入。',
+    url: './2048/',
+    ready: false,
+    tag: '开发中'
+  }
+];
+
+const grid = document.getElementById('game-grid');
+GAMES.forEach(g => {
+  const el = document.createElement(g.ready ? 'a' : 'div');
+  el.className = 'game-card';
+  if (g.ready) el.href = g.url;
+  el.innerHTML = `
+    <div class="game-icon">${g.icon}</div>
+    <div class="game-title">${g.title}</div>
+    <div class="game-desc">${g.desc}</div>
+    <span class="game-tag">${g.tag}</span>
+  `;
+  if (!g.ready) {
+    el.addEventListener('click', () => alert('这个游戏还没上传，下一步我们一起传～'));
+  }
+  grid.appendChild(el);
+});
+</script>
+</body>
+</html>
