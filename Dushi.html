@@ -1,0 +1,1917 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>HETEROCITY // 异环都市 - 立体开放都市 4K 架构</title>
+  <style>
+    :root {
+      --cyan: #56f0ff;
+      --violet: #c77dff;
+      --gold: #ffd166;
+      --pink: #ff4da6;
+      --mint: #38f2b8;
+      --bg-dark: #070c17;
+      --panel-bg: rgba(11, 18, 34, 0.88);
+      --border-soft: rgba(125, 180, 255, 0.24);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+    }
+
+    body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: #f3f8ff;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    #worldCanvasHost {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* 启动与主菜单层 */
+    .hc-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(86, 240, 255, 0.14), transparent 45%),
+        radial-gradient(circle at 80% 30%, rgba(199, 125, 255, 0.18), transparent 48%),
+        linear-gradient(180deg, rgba(6, 11, 22, 0.92), rgba(4, 7, 15, 0.98));
+      backdrop-filter: blur(10px);
+      padding: 18px;
+    }
+
+    .hc-title {
+      font-size: clamp(32px, 6vw, 60px);
+      font-weight: 900;
+      letter-spacing: 6px;
+      background: linear-gradient(90deg, var(--cyan), var(--violet), var(--gold));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-align: center;
+    }
+
+    .hc-subtitle {
+      font-size: 13px;
+      letter-spacing: 3px;
+      color: #9cb8de;
+      margin: 6px 0 20px;
+      text-align: center;
+    }
+
+    .hc-main-card {
+      width: min(760px, 95vw);
+      max-height: 78vh;
+      overflow-y: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 20px 64px rgba(0, 0, 0, 0.78);
+    }
+
+    .hc-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 600px) {
+      .hc-grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .hc-feature {
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 12px;
+      color: #c7dcf8;
+      line-height: 1.5;
+    }
+
+    .hc-feature strong {
+      display: block;
+      font-size: 13.5px;
+      color: var(--cyan);
+      margin-bottom: 3px;
+    }
+
+    .hc-primary-btn {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 3px;
+      color: #06111e;
+      background: linear-gradient(90deg, var(--cyan), var(--violet), var(--gold));
+      cursor: pointer;
+      box-shadow: 0 0 26px rgba(86, 240, 255, 0.32);
+    }
+
+    .hc-controls-hint {
+      margin-top: 12px;
+      font-size: 11.5px;
+      color: #88a6ce;
+      text-align: center;
+      line-height: 1.55;
+    }
+
+    /* 都市 HUD */
+    #hcHud {
+      position: fixed;
+      inset: 0;
+      z-index: 12;
+      pointer-events: none;
+    }
+
+    .hud-top-left {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hud-card {
+      background: rgba(9, 15, 29, 0.84);
+      border: 1px solid var(--border-soft);
+      border-radius: 11px;
+      padding: 9px 14px;
+      font-size: 12.5px;
+      backdrop-filter: blur(6px);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-district {
+      font-size: 14px;
+      font-weight: 900;
+      color: var(--cyan);
+    }
+
+    .hud-wallet {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--gold);
+      margin-top: 3px;
+    }
+
+    .hud-mission {
+      font-size: 11.5px;
+      color: #e4c7ff;
+      margin-top: 3px;
+    }
+
+    .hud-quick-row {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .mini-action-btn {
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(12, 20, 38, 0.85);
+      color: #e9f3ff;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* 右上角雷达小地图 */
+    #radarWrap {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 144px;
+      height: 144px;
+      border-radius: 50%;
+      overflow: hidden;
+      background: rgba(7, 13, 25, 0.88);
+      border: 2px solid rgba(86, 240, 255, 0.48);
+      box-shadow: 0 0 22px rgba(0, 0, 0, 0.7);
+    }
+
+    #radarCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* 播报与交互提示 */
+    #feedStack {
+      position: absolute;
+      top: 168px;
+      right: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: flex-end;
+    }
+
+    .feed-pill {
+      background: rgba(9, 16, 32, 0.88);
+      border-right: 3px solid var(--cyan);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      color: #eef6ff;
+    }
+
+    #promptBadge {
+      position: absolute;
+      bottom: 138px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(11, 19, 38, 0.94);
+      border: 1.5px solid var(--gold);
+      color: #fff;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      box-shadow: 0 0 18px rgba(255, 209, 102, 0.35);
+      white-space: nowrap;
+    }
+
+    .hud-bottom-bar {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(9, 15, 29, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 8px 18px;
+      border-radius: 11px;
+      font-size: 12px;
+      color: #d6e6ff;
+      white-space: nowrap;
+    }
+
+    /* 弹窗（店铺 / 设置） */
+    .hc-modal {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 42;
+      width: min(460px, 92vw);
+      background: rgba(11, 18, 34, 0.96);
+      border: 1.5px solid var(--cyan);
+      border-radius: 15px;
+      padding: 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85);
+    }
+
+    .modal-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      margin-top: 10px;
+      font-size: 12.5px;
+    }
+
+    .modal-btn {
+      padding: 6px 13px;
+      border-radius: 8px;
+      border: none;
+      background: var(--gold);
+      color: #07111d;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .modal-close {
+      margin-top: 14px;
+      width: 100%;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* 触控摇杆与动作键 */
+    #stickZone {
+      position: fixed;
+      left: 20px;
+      bottom: 24px;
+      width: 132px;
+      height: 132px;
+      z-index: 22;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.06);
+      border: 2px solid rgba(86, 240, 255, 0.36);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #stickKnob {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(86, 240, 255, 0.88), rgba(199, 125, 255, 0.58));
+      border: 2px solid #fff;
+    }
+
+    #lookPad {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: 64vw;
+      height: 100vh;
+      z-index: 14;
+    }
+
+    #touchPadCluster {
+      position: fixed;
+      right: 20px;
+      bottom: 24px;
+      z-index: 24;
+      display: grid;
+      grid-template-columns: repeat(2, 64px);
+      gap: 10px;
+    }
+
+    .pad-circle {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      background: rgba(11, 20, 38, 0.78);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pad-circle:active {
+      transform: scale(0.92);
+    }
+
+    .pad-interact {
+      background: rgba(255, 209, 102, 0.85);
+      color: #08121e;
+      border-color: #fff4b8;
+    }
+
+    .pad-pulse {
+      background: rgba(199, 125, 255, 0.82);
+      border-color: #f3d9ff;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="worldCanvasHost"></div>
+
+  <!-- 主菜单 -->
+  <div class="hc-overlay" id="hcStartOverlay">
+    <div class="hc-title">HETEROCITY</div>
+    <div class="hc-subtitle">异环都市 · 程序化立体街区 / 公园 / 载具 / 异能交互</div>
+
+    <div class="hc-main-card">
+      <div class="hc-grid-2">
+        <div class="hc-feature">
+          <strong>🏙️ 精细立体建筑建模</strong>
+          程序化窗户与幕墙纹理、基座裙楼、楼层分节、屋顶女儿墙/水箱、霓虹招牌与跨街天桥。
+        </div>
+        <div class="hc-feature">
+          <strong>🌳 都市公园与街角店铺</strong>
+          草坪喷泉、多层树冠与长椅路灯；便利店、咖啡馆、潮玩街机厅与异环委托事务所均可交互。
+        </div>
+        <div class="hc-feature">
+          <strong>🚗 车轮建模与载具驾驶</strong>
+          都市车辆具备车轮、车灯与尾灯细节，走到载具旁即可上下车自由驾驶，支持昼夜光影切换。
+        </div>
+        <div class="hc-feature">
+          <strong>⚡ 异能脉冲与滑索探索</strong>
+          释放异能脉冲扫描并净化街区异象裂隙，攀爬平台或借助高空滑索畅游立体都市。
+        </div>
+      </div>
+
+      <button class="hc-primary-btn" id="hcEnterBtn">进入异环都市 ENTER CITY</button>
+      <div class="hc-controls-hint">
+        💻 电脑：WASD 移动/驾驶，Shift 冲刺/氮气，Space 跳跃，E 交互（上车/进店/净化），Q 异能脉冲，鼠标调整视角<br />
+        📱 触屏：左下角摇杆移动/驾驶，右半屏滑动观察视角，右下角【交互】【异能】【跳跃】【冲刺】
+      </div>
+    </div>
+  </div>
+
+  <!-- 战斗/探索 HUD -->
+  <div id="hcHud" class="hidden">
+    <div class="hud-top-left">
+      <div class="hud-card">
+        <div class="hud-district" id="hudDistrictText">霓虹商业区 · CENTRAL</div>
+        <div class="hud-wallet" id="hudWalletText">¥ 1,500 · 声望 Lv.1</div>
+        <div class="hud-mission" id="hudMissionText">异象收容：0 处已完成</div>
+      </div>
+      <div class="hud-quick-row">
+        <button class="mini-action-btn" id="btnCycleTime">🌓 昼夜切换</button>
+        <button class="mini-action-btn" id="btnOpenSettings">⚙️ 设置</button>
+        <button class="mini-action-btn" id="btnRescuePos">🧭 回主街</button>
+      </div>
+    </div>
+
+    <div id="radarWrap">
+      <canvas id="radarCanvas" width="144" height="144"></canvas>
+    </div>
+
+    <div id="feedStack"></div>
+    <div id="promptBadge" class="hidden">[E] 交互</div>
+
+    <div class="hud-bottom-bar">
+      姿态：<strong id="hudPoseText" style="color:#56f0ff;">步行探索</strong> ｜
+      异能：<strong id="hudPulseText" style="color:#e0aaff;">READY</strong> ｜
+      时段：<strong id="hudTimeText" style="color:#ffd166;">都市夜色</strong>
+    </div>
+  </div>
+
+  <!-- 店铺弹窗 -->
+  <div class="hc-modal hidden" id="hcShopModal">
+    <h3 id="hcShopName" style="font-size:18px;color:#56f0ff;">霓虹 24H 便利店</h3>
+    <p id="hcShopDesc" style="font-size:12px;color:#a8c3e8;margin-top:4px;"></p>
+    <div id="hcShopList"></div>
+    <button class="modal-close" id="hcCloseShop">离开店铺 [ESC / 点击关闭]</button>
+  </div>
+
+  <!-- 设置弹窗 -->
+  <div class="hc-modal hidden" id="hcSettingsModal">
+    <h3 style="font-size:18px;color:#56f0ff;">都市巡游设置</h3>
+    <div class="modal-row">
+      <span>视角灵敏度</span>
+      <div>
+        <button class="modal-btn" id="sensDown">-</button>
+        <span id="sensVal" style="margin:0 8px;font-weight:800;">1.0x</span>
+        <button class="modal-btn" id="sensUp">+</button>
+      </div>
+    </div>
+    <div class="modal-row">
+      <span>刷新街区异象裂隙</span>
+      <button class="modal-btn" id="btnRefreshRifts">立即刷新</button>
+    </div>
+    <button class="modal-close" id="hcCloseSettings">完成并返回</button>
+  </div>
+
+  <!-- 触控区域 -->
+  <div id="lookPad" class="hidden"></div>
+  <div id="stickZone" class="hidden"><div id="stickKnob"></div></div>
+  <div id="touchPadCluster" class="hidden">
+    <button class="pad-circle" id="touchJump">跳跃</button>
+    <button class="pad-circle pad-interact" id="touchInteract">交互</button>
+    <button class="pad-circle" id="touchSprint">冲刺</button>
+    <button class="pad-circle pad-pulse" id="touchPulse">异能</button>
+  </div>
+
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script>
+  (() => {
+    // =========================================================================
+    // PART 1：全局命名空间、程序化纹理工厂与高精度立体建模工厂
+    // 约定：后续 Part 2 / Part 3 均挂载并扩展 window.HeteroCity
+    // =========================================================================
+    const HC = (window.HeteroCity = window.HeteroCity || {});
+
+    HC.config = {
+      cityHalfSize: 170,
+      gravity: 22.0,
+      jumpSpeed: 8.8,
+      walkSpeed: 8.5,
+      sprintSpeed: 14.5,
+      lookSensitivity: 1.0,
+      timeModes: ['night', 'sunset', 'day']
+    };
+
+    HC.state = {
+      playing: false,
+      timeIndex: 0, // 0: night, 1: sunset, 2: day
+      money: 1500,
+      reputation: 1,
+      clearedRifts: 0,
+      pulseCooldown: 0,
+      pos: new THREE.Vector3(0, 0, 38),
+      velY: 0,
+      grounded: true,
+      yaw: 0,
+      pitch: 0.24,
+      drivingCar: null,
+      zipCooldown: 0
+    };
+
+    // 共享世界集合（由建模工厂填充，世界与循环模块消费）
+    HC.world = {
+      colliders: [],      // { minX, maxX, minZ, maxZ, topY, label }
+      walkPlatforms: [],  // { minX, maxX, minZ, maxZ, y }
+      ziplines: [],       // { start: Vector3, end: Vector3, mesh }
+      shops: [],          // 店铺配置与坐标
+      pedestrians: [],    // 行人实体与肢体引用
+      vehicles: [],       // 车辆实体与车轮/灯光引用
+      rifts: [],          // 异象裂隙实体
+      streetLamps: [],    // 路灯发光体（随昼夜变化）
+      neonSigns: [],      // 霓虹灯牌材质（随昼夜变化）
+      fxList: []          // 特效粒子/光环列表
+    };
+
+    // ---------------- 1. 程序化 Canvas 纹理生成器 ----------------
+    HC.textures = (() => {
+      function makeBuildingTexture(baseColor, winLitColor, winDarkColor, rows = 12, cols = 8) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = baseColor;
+        ctx.fillRect(0, 0, c.width, c.height);
+
+        // 轻微竖向结构线
+        ctx.fillStyle = 'rgba(255,255,255,0.04)';
+        for (let x = 0; x < c.width; x += 32) {
+          ctx.fillRect(x, 0, 2, c.height);
+        }
+
+        const padX = 10;
+        const padY = 12;
+        const cellW = (c.width - padX * (cols + 1)) / cols;
+        const cellH = (c.height - padY * (rows + 1)) / rows;
+
+        for (let r = 0; r < rows; r++) {
+          // 楼层分隔线
+          ctx.fillStyle = 'rgba(0,0,0,0.28)';
+          ctx.fillRect(0, r * (cellH + padY) + 4, c.width, 3);
+
+          for (let col = 0; col < cols; col++) {
+            const wx = padX + col * (cellW + padX);
+            const wy = padY + r * (cellH + padY);
+            const lit = Math.random() > 0.42;
+            ctx.fillStyle = lit ? winLitColor : winDarkColor;
+            ctx.fillRect(wx, wy, cellW, cellH);
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      function makeRoadTexture() {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#141a29';
+        ctx.fillRect(0, 0, 256, 256);
+
+        // 沥青颗粒噪点
+        for (let i = 0; i < 900; i++) {
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.12)';
+          ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+        }
+
+        // 中央虚线与两侧边线
+        ctx.strokeStyle = '#ffd166';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([18, 16]);
+        ctx.beginPath();
+        ctx.moveTo(128, 0);
+        ctx.lineTo(128, 256);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+        ctx.strokeStyle = 'rgba(235, 245, 255, 0.55)';
+        ctx.lineWidth = 5;
+        ctx.strokeRect(10, 0, 236, 256);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(1, 14);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      function makeSignTexture(title, sub, bgHex, accentHex) {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 160;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = bgHex;
+        ctx.fillRect(0, 0, 512, 160);
+
+        ctx.strokeStyle = accentHex;
+        ctx.lineWidth = 8;
+        ctx.strokeRect(8, 8, 496, 144);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 42px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(title, 256, 74);
+
+        ctx.fillStyle = accentHex;
+        ctx.font = 'bold 22px sans-serif';
+        ctx.fillText(sub, 256, 120);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      return { makeBuildingTexture, makeRoadTexture, makeSignTexture };
+    })();
+
+    // ---------------- 2. 高精度组合式建模工厂 ----------------
+    HC.models = (() => {
+      // 组合式立体建筑：裙楼 + 主楼程序化立面 + 霓虹灯带 + 屋顶女儿墙与设备箱
+      function createDetailedBuilding(scene, opts) {
+        const { x, z, w, d, h, wallHex, winLit, neonHex, climbable = false } = opts;
+        const group = new THREE.Group();
+
+        const winTex = HC.textures.makeBuildingTexture(wallHex, winLit, '#0d1526', Math.max(6, Math.floor(h / 4)), 8);
+        const wallMat = new THREE.MeshStandardMaterial({ map: winTex, roughness: 0.55, metalness: 0.25 });
+        const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7, metalness: 0.4 });
+        const neonMat = new THREE.MeshBasicMaterial({ color: neonHex });
+
+        // 一层商业裙楼（略宽于主楼，营造立体层次）
+        const podiumH = Math.min(5.2, h * 0.22);
+        const podium = new THREE.Mesh(new THREE.BoxGeometry(w + 1.4, podiumH, d + 1.4), trimMat);
+        podium.position.set(x, podiumH / 2, z);
+        group.add(podium);
+
+        // 主体楼层
+        const mainH = Math.max(4, h - podiumH);
+        const mainBody = new THREE.Mesh(new THREE.BoxGeometry(w, mainH, d), wallMat);
+        mainBody.position.set(x, podiumH + mainH / 2, z);
+        group.add(mainBody);
+
+        // 霓虹腰线与角柱灯条
+        const belt = new THREE.Mesh(new THREE.BoxGeometry(w + 1.6, 0.7, d + 1.6), neonMat);
+        belt.position.set(x, podiumH + 0.4, z);
+        group.add(belt);
+        HC.world.neonSigns.push(neonMat);
+
+        // 屋顶女儿墙与冷却塔/空调箱
+        const parapet = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, 1.2, d + 0.6), trimMat);
+        parapet.position.set(x, h + 0.6, z);
+        group.add(parapet);
+
+        const unitBox = new THREE.Mesh(new THREE.BoxGeometry(Math.min(5, w * 0.28), 2.4, Math.min(5, d * 0.28)), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.5 }));
+        unitBox.position.set(x + w * 0.18, h + 1.8, z - d * 0.15);
+        group.add(unitBox);
+
+        scene.add(group);
+
+        HC.world.colliders.push({
+          minX: x - (w + 1.4) / 2,
+          maxX: x + (w + 1.4) / 2,
+          minZ: z - (d + 1.4) / 2,
+          maxZ: z + (d + 1.4) / 2,
+          topY: h + 1.2,
+          label: '建筑'
+        });
+
+        // 较低建筑支持跳跃登顶探索
+        if (climbable || h <= 18) {
+          HC.world.walkPlatforms.push({
+            minX: x - w / 2,
+            maxX: x + w / 2,
+            minZ: z - d / 2,
+            maxZ: z + d / 2,
+            y: h + 1.2
+          });
+        }
+        return group;
+      }
+
+      // 组合式店铺：门头立面 + 招牌贴图 + 落地窗 + 遮阳棚/灯柱
+      function createShopStructure(scene, shopDef) {
+        const g = new THREE.Group();
+        const shell = new THREE.Mesh(
+          new THREE.BoxGeometry(8.6, 4.6, 6.2),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 })
+        );
+        shell.position.set(shopDef.x, 2.3, shopDef.z);
+        g.add(shell);
+
+        // 发光橱窗
+        const glass = new THREE.Mesh(
+          new THREE.BoxGeometry(6.8, 2.1, 0.25),
+          new THREE.MeshStandardMaterial({ color: shopDef.color, emissive: shopDef.color, emissiveIntensity: 0.35, roughness: 0.15 })
+        );
+        glass.position.set(shopDef.x, 1.5, shopDef.z + 3.12);
+        g.add(glass);
+
+        // 程序化招牌
+        const signTex = HC.textures.makeSignTexture(shopDef.title, shopDef.tag, '#0b1324', shopDef.hexStr);
+        const signMat = new THREE.MeshBasicMaterial({ map: signTex });
+        const signBoard = new THREE.Mesh(new THREE.BoxGeometry(7.6, 2.2, 0.4), signMat);
+        signBoard.position.set(shopDef.x, 4.9, shopDef.z + 2.8);
+        g.add(signBoard);
+        HC.world.neonSigns.push(signMat);
+
+        scene.add(g);
+        HC.world.colliders.push({
+          minX: shopDef.x - 4.3,
+          maxX: shopDef.x + 4.3,
+          minZ: shopDef.z - 3.1,
+          maxZ: shopDef.z + 3.1,
+          topY: 4.6,
+          label: shopDef.title
+        });
+        return g;
+      }
+
+      // 组合式车辆：车身 + 车窗 + 4 个车轮 + 前大灯与尾灯
+      function createVehicleModel(scene, opts) {
+        const { x, z, heading, bodyHex, drivable } = opts;
+        const root = new THREE.Group();
+
+        const bodyMat = new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.32, metalness: 0.55 });
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15, metalness: 0.8 });
+        const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.85 });
+
+        const lower = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.95, 4.9), bodyMat);
+        lower.position.y = 0.82;
+        root.add(lower);
+
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.82, 2.45), glassMat);
+        cabin.position.set(0, 1.62, -0.18);
+        root.add(cabin);
+
+        // 前灯与尾灯
+        const headLight = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.22, 0.12), new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
+        headLight.position.set(0, 0.85, -2.47);
+        const tailLight = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.22, 0.12), new THREE.MeshBasicMaterial({ color: 0xff3b5c }));
+        tailLight.position.set(0, 0.85, 2.47);
+        root.add(headLight, tailLight);
+
+        // 四个车轮
+        const wheels = [];
+        const wheelOffsets = [[-1.22, 0.52, -1.55], [1.22, 0.52, -1.55], [-1.22, 0.52, 1.55], [1.22, 0.52, 1.55]];
+        wheelOffsets.forEach(([wx, wy, wz]) => {
+          const wMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.34, 14), wheelMat);
+          wMesh.rotation.z = Math.PI / 2;
+          wMesh.position.set(wx, wy, wz);
+          root.add(wMesh);
+          wheels.push(wMesh);
+        });
+
+        root.position.set(x, 0, z);
+        root.rotation.y = heading;
+        scene.add(root);
+
+        return {
+          mesh: root,
+          wheels,
+          pos: new THREE.Vector3(x, 0, z),
+          heading,
+          speed: 0,
+          drivable,
+          aiTimer: 1.5 + Math.random() * 2.5
+        };
+      }
+
+      // 组合式角色（主角或都市行人）：头部、躯干、双臂、双腿（支持行走摆动）
+      function createCharacterModel(scene, opts) {
+        const { x, z, shirtHex, pantsHex, scale = 1 } = opts;
+        const root = new THREE.Group();
+
+        const shirtMat = new THREE.MeshStandardMaterial({ color: shirtHex, roughness: 0.65 });
+        const pantsMat = new THREE.MeshStandardMaterial({ color: pantsHex, roughness: 0.75 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xffdfc2, roughness: 0.6 });
+
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.82, 0.38), shirtMat);
+        torso.position.y = 1.15;
+        root.add(torso);
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 12), skinMat);
+        head.position.y = 1.84;
+        root.add(head);
+
+        const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.74, 0.26), pantsMat);
+        leftLeg.position.set(-0.17, 0.37, 0);
+        const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.74, 0.26), pantsMat);
+        rightLeg.position.set(0.17, 0.37, 0);
+        root.add(leftLeg, rightLeg);
+
+        const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.68, 0.22), shirtMat);
+        leftArm.position.set(-0.46, 1.18, 0);
+        const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.68, 0.22), shirtMat);
+        rightArm.position.set(0.46, 1.18, 0);
+        root.add(leftArm, rightArm);
+
+        root.scale.setScalar(scale);
+        root.position.set(x, 0, z);
+        scene.add(root);
+
+        return { root, leftLeg, rightLeg, leftArm, rightArm, walkPhase: Math.random() * 6.28 };
+      }
+
+      // 组合式路灯
+      function createStreetLamp(scene, x, z) {
+        const g = new THREE.Group();
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 6.2, 8), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6 }));
+        pole.position.y = 3.1;
+        const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe599 });
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), bulbMat);
+        bulb.position.y = 6.3;
+        g.add(pole, bulb);
+        g.position.set(x, 0, z);
+        scene.add(g);
+        HC.world.streetLamps.push(bulbMat);
+        return g;
+      }
+
+      return {
+        createDetailedBuilding,
+        createShopStructure,
+        createVehicleModel,
+        createCharacterModel,
+        createStreetLamp
+      };
+    })();
+  })();
+  (() => {
+    // =========================================================================
+    // PART 2：Three.js 渲染核心、昼夜系统、都市街区、公园、店铺、滑索与生态生成
+    // =========================================================================
+    const HC = window.HeteroCity;
+    const host = document.getElementById('worldCanvasHost');
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 460);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    host.appendChild(renderer.domElement);
+
+    const hemiLight = new THREE.HemisphereLight(0x9ec5ff, 0x1a2238, 1.0);
+    const sunLight = new THREE.DirectionalLight(0xffe6c7, 1.15);
+    sunLight.position.set(85, 130, 75);
+    scene.add(hemiLight, sunLight);
+
+    // 昼夜氛围切换（夜间霓虹 / 黄昏暖光 / 晴朗日间）
+    const TIME_PRESETS = [
+      { name: '都市夜色', bg: 0x0b1224, fog: 0x0f1a33, fogDensity: 0.0042, hemiInt: 0.85, sunInt: 0.75, sunCol: 0x9bbcff, neonBoost: true },
+      { name: '黄昏日落', bg: 0x2d1e3e, fog: 0x4a2c48, fogDensity: 0.0034, hemiInt: 1.0,  sunInt: 1.25, sunCol: 0xff9e6d, neonBoost: true },
+      { name: '晴朗午后', bg: 0x4b79a1, fog: 0x7da2c4, fogDensity: 0.0022, hemiInt: 1.25, sunInt: 1.4,  sunCol: 0xfff4dc, neonBoost: false }
+    ];
+
+    function applyTimePreset(idx) {
+      HC.state.timeIndex = idx % TIME_PRESETS.length;
+      const p = TIME_PRESETS[HC.state.timeIndex];
+      scene.background = new THREE.Color(p.bg);
+      scene.fog = new THREE.FogExp2(p.fog, p.fogDensity);
+      hemiLight.intensity = p.hemiInt;
+      sunLight.intensity = p.sunInt;
+      sunLight.color.setHex(p.sunCol);
+
+      HC.world.streetLamps.forEach(mat => {
+        mat.color.setHex(p.neonBoost ? 0xffe599 : 0xdbeafe);
+      });
+
+      const tLabel = document.getElementById('hudTimeText');
+      if (tLabel) tLabel.textContent = p.name;
+    }
+
+    // 地面、主干道与人行道
+    const half = HC.config.cityHalfSize;
+    const groundMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(half * 2 + 160, half * 2 + 160),
+      new THREE.MeshStandardMaterial({ color: 0x1d2538, roughness: 0.88 })
+    );
+    groundMesh.rotation.x = -Math.PI / 2;
+    scene.add(groundMesh);
+
+    const roadTex = HC.textures.makeRoadTexture();
+    const roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.85 });
+
+    const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(24, half * 2), roadMat);
+    roadNS.rotation.x = -Math.PI / 2;
+    roadNS.position.y = 0.03;
+    scene.add(roadNS);
+
+    const roadEW = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, 24), roadMat);
+    roadEW.rotation.x = -Math.PI / 2;
+    roadEW.rotation.z = Math.PI / 2;
+    roadEW.position.y = 0.03;
+    scene.add(roadEW);
+
+    // 沿主干道布置路灯
+    for (let d = -130; d <= 130; d += 26) {
+      if (Math.abs(d) < 14) continue;
+      HC.models.createStreetLamp(scene, -13.5, d);
+      HC.models.createStreetLamp(scene, 13.5, d);
+      HC.models.createStreetLamp(scene, d, -13.5);
+      HC.models.createStreetLamp(scene, d, 13.5);
+    }
+
+    // 翡翠都市公园（东南街区：草坪、喷泉、多层树木、景观长椅）
+    function buildCityPark() {
+      const parkGroup = new THREE.Group();
+      const px = 84, pz = 84, pw = 84, pd = 84;
+
+      const turf = new THREE.Mesh(
+        new THREE.BoxGeometry(pw, 0.4, pd),
+        new THREE.MeshStandardMaterial({ color: 0x1f613d, roughness: 0.92 })
+      );
+      turf.position.set(px, 0.2, pz);
+      parkGroup.add(turf);
+
+      // 中心喷泉水池
+      const basin = new THREE.Mesh(
+        new THREE.CylinderGeometry(8.5, 9.5, 1.4, 20),
+        new THREE.MeshStandardMaterial({ color: 0x4895ef, roughness: 0.25, metalness: 0.2 })
+      );
+      basin.position.set(px, 0.8, pz);
+      parkGroup.add(basin);
+      HC.world.colliders.push({ minX: px - 9, maxX: px + 9, minZ: pz - 9, maxZ: pz + 9, topY: 1.5, label: '喷泉' });
+
+      // 公园树木与长椅
+      const treeSpots = [
+        [54, 56], [112, 56], [55, 112], [112, 112],
+        [66, 94], [102, 68], [96, 102], [68, 66]
+      ];
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
+      const foliageMat = new THREE.MeshStandardMaterial({ color: 0x2a9d5b, roughness: 0.8, flatShading: true });
+
+      treeSpots.forEach(([tx, tz]) => {
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.78, 4.2, 8), trunkMat);
+        trunk.position.set(tx, 2.1, tz);
+        const crown1 = new THREE.Mesh(new THREE.ConeGeometry(3.6, 7.5, 7), foliageMat);
+        crown1.position.set(tx, 7.2, tz);
+        const crown2 = new THREE.Mesh(new THREE.ConeGeometry(2.6, 5.5, 7), foliageMat);
+        crown2.position.set(tx, 10.2, tz);
+        parkGroup.add(trunk, crown1, crown2);
+        HC.world.colliders.push({ minX: tx - 1.1, maxX: tx + 1.1, minZ: tz - 1.1, maxZ: tz + 1.1, topY: 4.2, label: '树木' });
+      });
+
+      const benchMat = new THREE.MeshStandardMaterial({ color: 0x8d5b34, roughness: 0.75 });
+      [[72, 84], [96, 84], [84, 72], [84, 96]].forEach(([bx, bz]) => {
+        const bench = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.7, 1.1), benchMat);
+        bench.position.set(bx, 0.75, bz);
+        parkGroup.add(bench);
+      });
+
+      scene.add(parkGroup);
+    }
+    buildCityPark();
+
+    // 立体建筑群与可登顶平台
+    function buildDistricts() {
+      const specs = [
+        { x: -72, z: -72, w: 38, d: 38, h: 52, wallHex: '#23314f', winLit: '#7ae7ff', neonHex: 0x56f0ff, climbable: false },
+        { x: -72, z: -22, w: 34, d: 28, h: 30, wallHex: '#2c2647', winLit: '#ff9ebb', neonHex: 0xff4da6, climbable: false },
+        { x: -22, z: -72, w: 28, d: 34, h: 36, wallHex: '#1f364a', winLit: '#ffe28a', neonHex: 0xffd166, climbable: false },
+        { x: -72, z: 72,  w: 40, d: 40, h: 58, wallHex: '#212b47', winLit: '#d8b4fe', neonHex: 0xc77dff, climbable: false },
+        { x: 84,  z: -72, w: 42, d: 36, h: 34, wallHex: '#24334d', winLit: '#7ae7ff', neonHex: 0x56f0ff, climbable: false },
+        { x: -20, z: 74,  w: 26, d: 30, h: 12, wallHex: '#2f3b52', winLit: '#ffe28a', neonHex: 0xffd166, climbable: true },
+        { x: 20,  z: -74, w: 24, d: 28, h: 11, wallHex: '#2f3b52', winLit: '#ff9ebb', neonHex: 0xff4da6, climbable: true },
+        { x: -128, z: 24, w: 30, d: 34, h: 42, wallHex: '#1d2a42', winLit: '#7ae7ff', neonHex: 0x56f0ff, climbable: false },
+        { x: 128, z: -18, w: 30, d: 34, h: 46, wallHex: '#2a2444', winLit: '#d8b4fe', neonHex: 0xc77dff, climbable: false }
+      ];
+      specs.forEach(s => HC.models.createDetailedBuilding(scene, s));
+
+      // 立体跨街人行天桥与高空滑索
+      const skyBridge = new THREE.Mesh(
+        new THREE.BoxGeometry(30, 1.1, 6),
+        new THREE.MeshStandardMaterial({ color: 0x3b4963, metalness: 0.55, roughness: 0.38 })
+      );
+      skyBridge.position.set(0, 8.2, -26);
+      scene.add(skyBridge);
+      HC.world.walkPlatforms.push({ minX: -15, maxX: 15, minZ: -29, maxZ: -23, y: 8.75 });
+
+      // 高空滑索：从较低平台（x:-20, y:13.2, z:74）滑向中央区域附近（x:-6, y:3.2, z:12）
+      const startPt = new THREE.Vector3(-20, 13.2, 74);
+      const endPt = new THREE.Vector3(-6, 3.2, 12);
+      const cableCurve = new THREE.LineCurve3(startPt, endPt);
+      const cableMesh = new THREE.Mesh(
+        new THREE.TubeGeometry(cableCurve, 8, 0.14, 6, false),
+        new THREE.MeshBasicMaterial({ color: 0x56f0ff })
+      );
+      scene.add(cableMesh);
+      HC.world.ziplines.push({ start: startPt, end: endPt, mesh: cableMesh });
+    }
+    buildDistricts();
+
+    // 四家主题店铺初始化
+    function buildShops() {
+      const defs = [
+        {
+          id: 'convenience', title: '霓虹 24H 便利店', tag: 'CONVENIENCE · 补给站',
+          x: -24, z: 22, color: 0x56f0ff, hexStr: '#56f0ff',
+          desc: '都市全天候便利店，补充异能充能与提升街头声望。',
+          items: [
+            { label: '异能汽水（瞬间重置脉冲冷却）', cost: 200, effect: 'pulse_reset' },
+            { label: '潮流徽章（都市声望 +1）', cost: 400, effect: 'rep_up' }
+          ]
+        },
+        {
+          id: 'cafe', title: '星尘手冲咖啡馆', tag: 'STARDUST CAFE · 情报站',
+          x: 24, z: 22, color: 0xffd166, hexStr: '#ffd166',
+          desc: '都市人气咖啡馆，品味特调并换取委托奖励。',
+          items: [
+            { label: '星尘拿铁（声望 +1，返还 ¥150）', cost: 250, effect: 'cafe_combo' }
+          ]
+        },
+        {
+          id: 'arcade', title: '赛博潮玩街机厅', tag: 'ARCADE · 幸运抽奖',
+          x: -24, z: -22, color: 0xff4da6, hexStr: '#ff4da6',
+          desc: '霓虹闪烁的街机娱乐空间，试试运气赢取都市资金。',
+          items: [
+            { label: '街机扭蛋券（抽取 ¥500 奖金）', cost: 300, effect: 'lucky_cash' }
+          ]
+        },
+        {
+          id: 'agency', title: '异环委托事务所', tag: 'HETEROCITY HQ · 异象调度',
+          x: 24, z: -22, color: 0xc77dff, hexStr: '#c77dff',
+          desc: '追踪并调度街区异象裂隙，获取更多探索目标。',
+          items: [
+            { label: '异象信标（在街区新增异象裂隙）', cost: 150, effect: 'new_rift' }
+          ]
+        }
+      ];
+
+      HC.world.shops = defs;
+      defs.forEach(d => HC.models.createShopStructure(scene, d));
+    }
+    buildShops();
+
+    // 行人、车辆与异象裂隙生成
+    function populateEcosystem() {
+      const shirtColors = [0xff758f, 0x48cae4, 0xffd166, 0x80ed99, 0xd8b4fe, 0xfb8500];
+      const pantsColors = [0x1e293b, 0x334155, 0x27272a, 0x1e3a5f];
+
+      for (let i = 0; i < 20; i++) {
+        const x = (Math.random() - 0.5) * 190;
+        const z = (Math.random() - 0.5) * 190;
+        const charObj = HC.models.createCharacterModel(scene, {
+          x, z,
+          shirtHex: shirtColors[i % shirtColors.length],
+          pantsHex: pantsColors[i % pantsColors.length],
+          scale: 0.96
+        });
+        HC.world.pedestrians.push({
+          model: charObj,
+          pos: new THREE.Vector3(x, 0, z),
+          heading: Math.random() * Math.PI * 2,
+          speed: 2.3 + Math.random() * 1.3,
+          turnTimer: 1.5 + Math.random() * 3
+        });
+      }
+
+      const carConfigs = [
+        { x: 7.5,  z: 42,  heading: 0,           bodyHex: 0x56f0ff, drivable: true },
+        { x: -7.5, z: -42, heading: Math.PI,     bodyHex: 0xffd166, drivable: true },
+        { x: 42,   z: -7.5, heading: Math.PI / 2, bodyHex: 0xff4da6, drivable: true },
+        { x: -42,  z: 7.5,  heading: -Math.PI/2,  bodyHex: 0x38f2b8, drivable: true },
+        { x: 7.5,  z: -95, heading: 0,           bodyHex: 0xe2e8f0, drivable: false },
+        { x: -7.5, z: 95,  heading: Math.PI,     bodyHex: 0xf97316, drivable: false }
+      ];
+      carConfigs.forEach(cfg => {
+        HC.world.vehicles.push(HC.models.createVehicleModel(scene, cfg));
+      });
+    }
+    populateEcosystem();
+
+    function spawnRiftAt(x, z) {
+      const clampedX = Math.max(-145, Math.min(145, x));
+      const clampedZ = Math.max(-145, Math.min(145, z));
+      const core = new THREE.Mesh(
+        new THREE.OctahedronGeometry(1.55, 0),
+        new THREE.MeshBasicMaterial({ color: 0xc77dff, wireframe: true })
+      );
+      core.position.set(clampedX, 2.2, clampedZ);
+      scene.add(core);
+      HC.world.rifts.push({ mesh: core, pos: new THREE.Vector3(clampedX, 2.2, clampedZ), cleared: false });
+    }
+
+    function resetRifts() {
+      HC.world.rifts.forEach(r => scene.remove(r.mesh));
+      HC.world.rifts.length = 0;
+      const initialSpots = [[-48, 48], [48, -48], [-92, -48], [62, -92], [-48, 104], [92, 32]];
+      initialSpots.forEach(([x, z]) => spawnRiftAt(x, z));
+    }
+    resetRifts();
+
+    // 导出渲染与世界构建接口给 Part 3 使用
+    HC.engine = {
+      scene,
+      camera,
+      renderer,
+      applyTimePreset,
+      spawnRiftAt,
+      resetRifts
+    };
+
+    applyTimePreset(0);
+  })();
+    (() => {
+    // =========================================================================
+    // PART 3：主角控制、立体运动（跳跃/登顶/滑索/驾驶）、异能交互、雷达与主循环
+    // =========================================================================
+    const HC = window.HeteroCity;
+    const { scene, camera, renderer, applyTimePreset, spawnRiftAt, resetRifts } = HC.engine;
+
+    // 1. 构造主角实体（在 Part 1 角色建模基础上挂载视角标记与异能光环）
+    const playerRig = HC.models.createCharacterModel(scene, {
+      x: HC.state.pos.x,
+      z: HC.state.pos.z,
+      shirtHex: 0x38bdf8,
+      pantsHex: 0x1e293b,
+      scale: 1.04
+    });
+
+    const auraRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.65, 0.85, 24),
+      new THREE.MeshBasicMaterial({ color: 0x56f0ff, side: THREE.DoubleSide, transparent: true, opacity: 0.45 })
+    );
+    auraRing.rotation.x = -Math.PI / 2;
+    auraRing.position.y = 0.08;
+    playerRig.root.add(auraRing);
+
+    // 2. 轻量 Web Audio 音效合成（无需外部音频文件）
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+
+    function ensureAudio() {
+      if (!audioCtx && AudioContextClass) {
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+    }
+
+    function playTone(freqStart, freqEnd, duration, type = 'sine', vol = 0.14) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freqStart, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.01);
+    }
+
+    // 3. UI 提示与 HUD 同步
+    function pushFeed(text) {
+      const stack = document.getElementById('feedStack');
+      if (!stack) return;
+      const pill = document.createElement('div');
+      pill.className = 'feed-pill';
+      pill.textContent = text;
+      stack.appendChild(pill);
+      if (stack.children.length > 5) {
+        stack.removeChild(stack.firstElementChild);
+      }
+      setTimeout(() => {
+        if (pill.parentNode) pill.parentNode.removeChild(pill);
+      }, 3000);
+    }
+
+    function syncHud() {
+      const p = HC.state.pos;
+      let district = '霓虹商业区 · CENTRAL';
+      if (p.x > 42 && p.z > 42) {
+        district = '翡翠都市公园 · PARK';
+      } else if (Math.abs(p.x) > 96 || Math.abs(p.z) > 96) {
+        district = '外环高架街区 · OUTER';
+      }
+
+      const dEl = document.getElementById('hudDistrictText');
+      const wEl = document.getElementById('hudWalletText');
+      const mEl = document.getElementById('hudMissionText');
+      const poseEl = document.getElementById('hudPoseText');
+      const pulseEl = document.getElementById('hudPulseText');
+
+      if (dEl) dEl.textContent = district;
+      if (wEl) wEl.textContent = `¥ ${HC.state.money.toLocaleString()} · 声望 Lv.${HC.state.reputation}`;
+      if (mEl) mEl.textContent = `异象收容：${HC.state.clearedRifts} 处已完成`;
+
+      if (poseEl) {
+        if (HC.state.drivingCar) poseEl.textContent = '驾驶载具中';
+        else if (zipState.riding) poseEl.textContent = '高空滑索滑行';
+        else if (!HC.state.grounded) poseEl.textContent = '跃空探索';
+        else poseEl.textContent = '步行探索';
+      }
+
+      if (pulseEl) {
+        pulseEl.textContent = HC.state.pulseCooldown > 0 ? `${HC.state.pulseCooldown.toFixed(1)}s` : 'READY';
+      }
+    }
+
+    // 4. 立体碰撞、登顶平台与高空滑索检测
+    function isBlockedXZ(x, z, radius = 0.72, currentY = 0) {
+      if (Math.abs(x) > HC.config.cityHalfSize || Math.abs(z) > HC.config.cityHalfSize) {
+        return true;
+      }
+      for (const c of HC.world.colliders) {
+        // 如果玩家已经跳到该建筑/物体顶部之上，则允许在屋顶移动
+        if (currentY >= c.topY - 0.35) continue;
+        if (x + radius > c.minX && x - radius < c.maxX && z + radius > c.minZ && z - radius < c.maxZ) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function getGroundHeightAt(x, z, currentY) {
+      let bestY = 0;
+      for (const plat of HC.world.walkPlatforms) {
+        if (x >= plat.minX && x <= plat.maxX && z >= plat.minZ && z <= plat.maxZ) {
+          if (currentY >= plat.y - 1.2 && plat.y > bestY) {
+            bestY = plat.y;
+          }
+        }
+      }
+      return bestY;
+    }
+
+    // 高空滑索状态
+    const zipState = {
+      riding: false,
+      activeLine: null,
+      t: 0
+    };
+
+    function spawnBurstFx(pos, colorHex, startScale, endScale, lifeSec) {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.6, 1.25, 28),
+        new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.copy(pos);
+      scene.add(ring);
+      HC.world.fxList.push({
+        mesh: ring,
+        startScale,
+        endScale,
+        life: lifeSec,
+        maxLife: lifeSec
+      });
+    }
+
+    // 5. 交互目标检索与店铺/滑索/载具/异象/市民交互
+    function detectInteractTarget() {
+      if (zipState.riding) {
+        return { kind: 'exit_zip', label: '[E] 脱离滑索' };
+      }
+      if (HC.state.drivingCar) {
+        return { kind: 'exit_car', label: '[E] 下车' };
+      }
+
+      // 滑索起点检测
+      if (HC.state.zipCooldown <= 0) {
+        for (const zl of HC.world.ziplines) {
+          if (zl.start.distanceTo(HC.state.pos) < 5.2) {
+            return { kind: 'enter_zip', line: zl, label: '[E] 搭乘高空滑索' };
+          }
+        }
+      }
+
+      // 可驾驶车辆检测
+      for (const car of HC.world.vehicles) {
+        if (car.drivable && car.pos.distanceTo(HC.state.pos) < 4.6) {
+          return { kind: 'enter_car', car, label: '[E] 驾驶车辆' };
+        }
+      }
+
+      // 店铺门前检测
+      for (const sh of HC.world.shops) {
+        if (Math.hypot(sh.x - HC.state.pos.x, sh.z - HC.state.pos.z) < 5.6) {
+          return { kind: 'shop', shop: sh, label: `[E] 进入 ${sh.title}` };
+        }
+      }
+
+      // 异象裂隙检测
+      for (const r of HC.world.rifts) {
+        if (!r.cleared && r.pos.distanceTo(HC.state.pos) < 5.8) {
+          return { kind: 'rift', rift: r, label: '[E] 净化异象裂隙 (+¥450)' };
+        }
+      }
+
+      // 都市行人交流检测
+      for (const ped of HC.world.pedestrians) {
+        if (ped.pos.distanceTo(HC.state.pos) < 3.2) {
+          return { kind: 'talk', ped, label: '[E] 与都市市民交流' };
+        }
+      }
+
+      return null;
+    }
+
+    function openShopModal(shop) {
+      const modal = document.getElementById('hcShopModal');
+      const nameEl = document.getElementById('hcShopName');
+      const descEl = document.getElementById('hcShopDesc');
+      const listEl = document.getElementById('hcShopList');
+      if (!modal || !nameEl || !descEl || !listEl) return;
+
+      nameEl.textContent = shop.title;
+      descEl.textContent = shop.desc;
+      listEl.innerHTML = '';
+
+      shop.items.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'modal-row';
+        row.innerHTML = `<span>${item.label}</span><button class="modal-btn">¥${item.cost}</button>`;
+        row.querySelector('button').addEventListener('click', () => {
+          ensureAudio();
+          if (HC.state.money < item.cost) {
+            playTone(220, 140, 0.18, 'sawtooth', 0.12);
+            pushFeed('资金不足！去净化异象裂隙或逛街机厅抽奖吧');
+            return;
+          }
+          HC.state.money -= item.cost;
+          playTone(520, 880, 0.18, 'triangle', 0.14);
+
+          if (item.effect === 'pulse_reset') {
+            HC.state.pulseCooldown = 0;
+            pushFeed('⚡ 异能汽水生效，脉冲已就绪！');
+          } else if (item.effect === 'rep_up') {
+            HC.state.reputation += 1;
+            pushFeed('🏅 都市声望提升 +1！');
+          } else if (item.effect === 'cafe_combo') {
+            HC.state.reputation += 1;
+            HC.state.money += 150;
+            pushFeed('☕ 星尘拿铁香醇顺滑：声望 +1，返还 ¥150');
+          } else if (item.effect === 'lucky_cash') {
+            HC.state.money += 500;
+            pushFeed('🎰 街机扭蛋欧气爆发！获得 ¥500');
+          } else if (item.effect === 'new_rift') {
+            const rx = HC.state.pos.x + (Math.random() - 0.5) * 65;
+            const rz = HC.state.pos.z + (Math.random() - 0.5) * 65;
+            spawnRiftAt(rx, rz);
+            pushFeed('🔮 事务所定位到新的异象裂隙！');
+          }
+          syncHud();
+        });
+        listEl.appendChild(row);
+      });
+
+      modal.classList.remove('hidden');
+    }
+
+    function executeInteract() {
+      if (!HC.state.playing) return;
+      ensureAudio();
+      const target = detectInteractTarget();
+      if (!target) return;
+
+      if (target.kind === 'enter_car') {
+        HC.state.drivingCar = target.car;
+        playerRig.root.visible = false;
+        playTone(180, 320, 0.18, 'triangle', 0.14);
+        pushFeed('🚗 已上车，WASD 或摇杆自由驾驶');
+      } else if (target.kind === 'exit_car') {
+        const car = HC.state.drivingCar;
+        const exitX = car.pos.x + Math.cos(car.heading) * 2.8;
+        const exitZ = car.pos.z - Math.sin(car.heading) * 2.8;
+        HC.state.pos.set(exitX, 0, exitZ);
+        HC.state.drivingCar = null;
+        playerRig.root.visible = true;
+        playTone(300, 190, 0.15, 'triangle', 0.12);
+        pushFeed('🚶 已下车');
+      } else if (target.kind === 'enter_zip') {
+        zipState.riding = true;
+        zipState.activeLine = target.line;
+        zipState.t = 0;
+        playTone(440, 760, 0.22, 'sine', 0.14);
+        pushFeed('🪢 抓住高空滑索，俯瞰异环街区！');
+      } else if (target.kind === 'exit_zip') {
+        zipState.riding = false;
+        zipState.activeLine = null;
+        HC.state.zipCooldown = 1.5;
+        HC.state.grounded = false;
+        pushFeed('🪂 已脱离滑索');
+      } else if (target.kind === 'shop') {
+        openShopModal(target.shop);
+      } else if (target.kind === 'rift') {
+        target.rift.cleared = true;
+        scene.remove(target.rift.mesh);
+        HC.state.clearedRifts += 1;
+        HC.state.money += 450;
+        HC.state.reputation += 1;
+        spawnBurstFx(new THREE.Vector3(target.rift.pos.x, 0.4, target.rift.pos.z), 0xc77dff, 1.0, 9.0, 0.55);
+        playTone(380, 960, 0.28, 'sine', 0.16);
+        pushFeed('✨ 异象裂隙净化完成！获得 ¥450 与声望 +1');
+      } else if (target.kind === 'talk') {
+        const quotes = [
+          '市民：东边的公园喷泉和树荫很适合散步，不过偶尔也会出现异象波动。',
+          '市民：听说西侧低矮建筑屋顶连着一条高空滑索，可以直接滑向中央街区！',
+          '市民：街角四家小店各有特色，缺钱可以去潮玩街机厅试试手气。',
+          '市民：切换到都市夜色模式后，整条街的霓虹灯牌和路灯会特别亮眼。'
+        ];
+        playTone(580, 660, 0.1, 'sine', 0.1);
+        pushFeed(quotes[Math.floor(Math.random() * quotes.length)]);
+      }
+      syncHud();
+    }
+
+    function executePulse() {
+      if (!HC.state.playing || HC.state.pulseCooldown > 0) return;
+      ensureAudio();
+      HC.state.pulseCooldown = 4.2;
+      playTone(260, 820, 0.26, 'sine', 0.16);
+      spawnBurstFx(new THREE.Vector3(HC.state.pos.x, HC.state.pos.y + 0.3, HC.state.pos.z), 0xc77dff, 1.0, 18.0, 0.65);
+
+      let hitAny = false;
+      for (const r of HC.world.rifts) {
+        if (!r.cleared && r.pos.distanceTo(HC.state.pos) < 18.5) {
+          r.cleared = true;
+          scene.remove(r.mesh);
+          HC.state.clearedRifts += 1;
+          HC.state.money += 450;
+          hitAny = true;
+        }
+      }
+      pushFeed(hitAny ? '⚡ 异能脉冲共鸣净化了附近异象 (+¥450)！' : '⚡ 释放异能脉冲，扫描周围 18m 异象波动');
+      syncHud();
+    }
+
+    function executeJump() {
+      if (!HC.state.playing || HC.state.drivingCar || zipState.riding || !HC.state.grounded) return;
+      ensureAudio();
+      HC.state.velY = HC.config.jumpSpeed;
+      HC.state.grounded = false;
+      playTone(220, 420, 0.14, 'triangle', 0.1);
+    }
+
+    // 6. 键鼠与触屏双端输入绑定
+    const keysDown = {};
+    let holdSprint = false;
+
+    window.addEventListener('keydown', (e) => {
+      keysDown[e.code] = true;
+      if (e.code === 'KeyE') executeInteract();
+      if (e.code === 'KeyQ') executePulse();
+      if (e.code === 'Space') {
+        e.preventDefault();
+        executeJump();
+      }
+      if (e.code === 'Escape') {
+        document.getElementById('hcShopModal')?.classList.add('hidden');
+        document.getElementById('hcSettingsModal')?.classList.add('hidden');
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keysDown[e.code] = false;
+    });
+
+    renderer.domElement.addEventListener('mousedown', () => {
+      if (!HC.state.playing) return;
+      ensureAudio();
+      if (document.pointerLockElement !== renderer.domElement && renderer.domElement.requestPointerLock) {
+        try { renderer.domElement.requestPointerLock(); } catch (_) {}
+      }
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (document.pointerLockElement === renderer.domElement && HC.state.playing) {
+        const s = 0.0025 * HC.config.lookSensitivity;
+        HC.state.yaw -= e.movementX * s;
+        HC.state.pitch = Math.max(0.06, Math.min(0.86, HC.state.pitch + e.movementY * s * 0.85));
+      }
+    });
+
+    // 左下角摇杆
+    let stickAxis = { x: 0, y: 0 };
+    let activeStickId = null;
+    const stickZone = document.getElementById('stickZone');
+    const stickKnob = document.getElementById('stickKnob');
+
+    stickZone.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      ensureAudio();
+      activeStickId = e.changedTouches[0].identifier;
+    }, { passive: false });
+
+    stickZone.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier !== activeStickId) continue;
+        const rect = stickZone.getBoundingClientRect();
+        const dx = t.clientX - (rect.left + rect.width / 2);
+        const dy = t.clientY - (rect.top + rect.height / 2);
+        const maxR = 40;
+        const dist = Math.min(maxR, Math.hypot(dx, dy));
+        const ang = Math.atan2(dy, dx);
+        const kx = Math.cos(ang) * dist;
+        const ky = Math.sin(ang) * dist;
+        stickKnob.style.transform = `translate(${kx}px, ${ky}px)`;
+        stickAxis.x = kx / maxR;
+        stickAxis.y = ky / maxR;
+      }
+    }, { passive: false });
+
+    const resetStick = () => {
+      activeStickId = null;
+      stickAxis.x = 0;
+      stickAxis.y = 0;
+      stickKnob.style.transform = 'translate(0, 0)';
+    };
+    stickZone.addEventListener('touchend', resetStick);
+    stickZone.addEventListener('touchcancel', resetStick);
+
+    // 右侧滑动视角区
+    let activeLookId = null;
+    let lastLookX = 0, lastLookY = 0;
+    const lookPad = document.getElementById('lookPad');
+
+    lookPad.addEventListener('touchstart', (e) => {
+      const t = e.changedTouches[0];
+      activeLookId = t.identifier;
+      lastLookX = t.clientX;
+      lastLookY = t.clientY;
+    });
+
+    lookPad.addEventListener('touchmove', (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier !== activeLookId) continue;
+        const dx = t.clientX - lastLookX;
+        const dy = t.clientY - lastLookY;
+        lastLookX = t.clientX;
+        lastLookY = t.clientY;
+        const s = 0.0048 * HC.config.lookSensitivity;
+        HC.state.yaw -= dx * s;
+        HC.state.pitch = Math.max(0.06, Math.min(0.86, HC.state.pitch + dy * s * 0.8));
+      }
+    });
+
+    lookPad.addEventListener('touchend', () => { activeLookId = null; });
+
+    // 右下角按钮绑定
+    document.getElementById('touchInteract').addEventListener('touchstart', (e) => { e.preventDefault(); executeInteract(); });
+    document.getElementById('touchPulse').addEventListener('touchstart', (e) => { e.preventDefault(); executePulse(); });
+    document.getElementById('touchJump').addEventListener('touchstart', (e) => { e.preventDefault(); executeJump(); });
+    const touchSprintBtn = document.getElementById('touchSprint');
+    touchSprintBtn.addEventListener('touchstart', (e) => { e.preventDefault(); holdSprint = true; });
+    touchSprintBtn.addEventListener('touchend', () => { holdSprint = false; });
+
+    // 顶部快捷按钮与弹窗按钮
+    document.getElementById('hcEnterBtn').addEventListener('click', () => {
+      ensureAudio();
+      HC.state.playing = true;
+      document.getElementById('hcStartOverlay').classList.add('hidden');
+      document.getElementById('hcHud').classList.remove('hidden');
+      document.getElementById('lookPad').classList.remove('hidden');
+      document.getElementById('stickZone').classList.remove('hidden');
+      document.getElementById('touchPadCluster').classList.remove('hidden');
+      pushFeed('欢迎来到异环都市！试试逛街角小店、上车驾驶、跳上平台滑索或净化异象');
+      syncHud();
+    });
+
+    document.getElementById('btnCycleTime').addEventListener('click', () => {
+      ensureAudio();
+      applyTimePreset(HC.state.timeIndex + 1);
+      playTone(460, 620, 0.14, 'sine', 0.1);
+      pushFeed(`已切换至「${document.getElementById('hudTimeText')?.textContent || ''}」`);
+    });
+
+    document.getElementById('btnOpenSettings').addEventListener('click', () => {
+      document.getElementById('hcSettingsModal').classList.remove('hidden');
+    });
+
+    document.getElementById('hcCloseSettings').addEventListener('click', () => {
+      document.getElementById('hcSettingsModal').classList.add('hidden');
+    });
+
+    document.getElementById('sensDown').addEventListener('click', () => {
+      HC.config.lookSensitivity = Math.max(0.4, +(HC.config.lookSensitivity - 0.2).toFixed(1));
+      document.getElementById('sensVal').textContent = `${HC.config.lookSensitivity.toFixed(1)}x`;
+    });
+
+    document.getElementById('sensUp').addEventListener('click', () => {
+      HC.config.lookSensitivity = Math.min(2.2, +(HC.config.lookSensitivity + 0.2).toFixed(1));
+      document.getElementById('sensVal').textContent = `${HC.config.lookSensitivity.toFixed(1)}x`;
+    });
+
+    document.getElementById('btnRefreshRifts').addEventListener('click', () => {
+      resetRifts();
+      pushFeed('🔮 街区异象裂隙已重新刷新');
+    });
+
+    document.getElementById('btnRescuePos').addEventListener('click', () => {
+      HC.state.drivingCar = null;
+      zipState.riding = false;
+      playerRig.root.visible = true;
+      HC.state.pos.set(0, 0, 38);
+      HC.state.velY = 0;
+      pushFeed('🧭 已返回中央主街');
+    });
+
+    document.getElementById('hcCloseShop').addEventListener('click', () => {
+      document.getElementById('hcShopModal').classList.add('hidden');
+    });
+
+    // 7. 右上角雷达小地图绘制
+    const radarCanvas = document.getElementById('radarCanvas');
+    const radarCtx = radarCanvas ? radarCanvas.getContext('2d') : null;
+
+    function renderRadar() {
+      if (!radarCtx) return;
+      const w = radarCanvas.width;
+      const h = radarCanvas.height;
+      radarCtx.clearRect(0, 0, w, h);
+
+      radarCtx.fillStyle = 'rgba(8, 15, 28, 0.92)';
+      radarCtx.fillRect(0, 0, w, h);
+
+      // 十字主干道示意
+      radarCtx.strokeStyle = 'rgba(120, 170, 235, 0.22)';
+      radarCtx.lineWidth = 4;
+      radarCtx.beginPath();
+      radarCtx.moveTo(w / 2, 0); radarCtx.lineTo(w / 2, h);
+      radarCtx.moveTo(0, h / 2); radarCtx.lineTo(w, h / 2);
+      radarCtx.stroke();
+
+      const scale = w / (HC.config.cityHalfSize * 2);
+      const mapCoord = (val) => (val + HC.config.cityHalfSize) * scale;
+
+      // 店铺标记（金点）
+      HC.world.shops.forEach(sh => {
+        radarCtx.fillStyle = '#ffd166';
+        radarCtx.fillRect(mapCoord(sh.x) - 2.5, mapCoord(sh.z) - 2.5, 5, 5);
+      });
+
+      // 异象裂隙标记（紫点）
+      HC.world.rifts.forEach(r => {
+        if (r.cleared) return;
+        radarCtx.fillStyle = '#d8b4fe';
+        radarCtx.beginPath();
+        radarCtx.arc(mapCoord(r.pos.x), mapCoord(r.pos.z), 3, 0, Math.PI * 2);
+        radarCtx.fill();
+      });
+
+      // 玩家位置与朝向指示
+      const px = mapCoord(HC.state.pos.x);
+      const pz = mapCoord(HC.state.pos.z);
+      radarCtx.fillStyle = '#56f0ff';
+      radarCtx.beginPath();
+      radarCtx.arc(px, pz, 4.2, 0, Math.PI * 2);
+      radarCtx.fill();
+
+      radarCtx.strokeStyle = '#56f0ff';
+      radarCtx.lineWidth = 2;
+      radarCtx.beginPath();
+      radarCtx.moveTo(px, pz);
+      radarCtx.lineTo(px - Math.sin(HC.state.yaw) * 11, pz - Math.cos(HC.state.yaw) * 11);
+      radarCtx.stroke();
+    }
+
+    // 8. 主循环（世界生态动画、主角/载具/滑索运动、相机跟随与渲染）
+    let prevTime = performance.now();
+
+    function mainLoop() {
+      requestAnimationFrame(mainLoop);
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - prevTime) / 1000);
+      prevTime = now;
+
+      // 异象裂隙旋转与悬浮
+      HC.world.rifts.forEach(r => {
+        if (!r.cleared) {
+          r.mesh.rotation.y += 1.7 * dt;
+          r.mesh.position.y = 2.2 + Math.sin(now * 0.004 + r.pos.x * 0.1) * 0.35;
+        }
+      });
+
+      // 扩散特效更新
+      for (let i = HC.world.fxList.length - 1; i >= 0; i--) {
+        const fx = HC.world.fxList[i];
+        fx.life -= dt;
+        const ratio = 1 - fx.life / fx.maxLife;
+        const sc = fx.startScale + (fx.endScale - fx.startScale) * ratio;
+        fx.mesh.scale.setScalar(sc);
+        fx.mesh.material.opacity = Math.max(0, (1 - ratio) * 0.88);
+        if (fx.life <= 0) {
+          scene.remove(fx.mesh);
+          HC.world.fxList.splice(i, 1);
+        }
+      }
+
+      // 行人巡游与四肢摆动动画
+      HC.world.pedestrians.forEach(ped => {
+        ped.turnTimer -= dt;
+        if (ped.turnTimer <= 0) {
+          ped.turnTimer = 1.8 + Math.random() * 3.2;
+          ped.heading += (Math.random() - 0.5) * 1.8;
+        }
+        const nx = ped.pos.x - Math.sin(ped.heading) * ped.speed * dt;
+        const nz = ped.pos.z - Math.cos(ped.heading) * ped.speed * dt;
+        if (!isBlockedXZ(nx, nz, 0.55, 0)) {
+          ped.pos.x = nx;
+          ped.pos.z = nz;
+        } else {
+          ped.heading += Math.PI * 0.65;
+        }
+        ped.model.walkPhase += ped.speed * 3.6 * dt;
+        const swing = Math.sin(ped.model.walkPhase) * 0.55;
+        ped.model.leftLeg.rotation.x = swing;
+        ped.model.rightLeg.rotation.x = -swing;
+        ped.model.leftArm.rotation.x = -swing * 0.7;
+        ped.model.rightArm.rotation.x = swing * 0.7;
+        ped.model.root.position.set(ped.pos.x, 0, ped.pos.z);
+        ped.model.root.rotation.y = ped.heading;
+      });
+
+      // 非玩家车辆道路巡航与车轮滚动
+      HC.world.vehicles.forEach(car => {
+        if (car === HC.state.drivingCar || car.drivable) return;
+        const cruiseSpd = 15;
+        const nx = car.pos.x - Math.sin(car.heading) * cruiseSpd * dt;
+        const nz = car.pos.z - Math.cos(car.heading) * cruiseSpd * dt;
+        if (!isBlockedXZ(nx, nz, 1.9, 0)) {
+          car.pos.x = nx;
+          car.pos.z = nz;
+        } else {
+          car.heading += Math.PI;
+        }
+        car.wheels.forEach(w => { w.rotation.x -= cruiseSpd * 1.8 * dt; });
+        car.mesh.position.set(car.pos.x, 0, car.pos.z);
+        car.mesh.rotation.y = car.heading;
+      });
+
+      if (HC.state.playing) {
+        if (HC.state.pulseCooldown > 0) HC.state.pulseCooldown = Math.max(0, HC.state.pulseCooldown - dt);
+        if (HC.state.zipCooldown > 0) HC.state.zipCooldown = Math.max(0, HC.state.zipCooldown - dt);
+        auraRing.rotation.z += 1.5 * dt;
+
+        let moveX = stickAxis.x;
+        let moveZ = stickAxis.y;
+        if (keysDown['KeyA'] || keysDown['ArrowLeft']) moveX -= 1;
+        if (keysDown['KeyD'] || keysDown['ArrowRight']) moveX += 1;
+        if (keysDown['KeyW'] || keysDown['ArrowUp']) moveZ -= 1;
+        if (keysDown['KeyS'] || keysDown['ArrowDown']) moveZ += 1;
+
+        const isSprinting = Boolean(keysDown['ShiftLeft'] || keysDown['ShiftRight'] || holdSprint);
+
+        if (zipState.riding && zipState.activeLine) {
+          zipState.t += dt * 0.42;
+          if (zipState.t >= 1) {
+            HC.state.pos.copy(zipState.activeLine.end);
+            zipState.riding = false;
+            zipState.activeLine = null;
+            HC.state.zipCooldown = 1.5;
+            HC.state.grounded = false;
+            playTone(520, 260, 0.16, 'sine', 0.12);
+            pushFeed('🏁 抵达滑索终点！');
+          } else {
+            HC.state.pos.lerpVectors(zipState.activeLine.start, zipState.activeLine.end, zipState.t);
+          }
+          playerRig.root.position.copy(HC.state.pos);
+        } else if (HC.state.drivingCar) {
+          const car = HC.state.drivingCar;
+          car.heading -= moveX * 2.15 * dt;
+          const maxDriveSpd = isSprinting ? 36 : 23;
+          const targetSpd = -moveZ * maxDriveSpd;
+          car.speed += (targetSpd - car.speed) * 4.5 * dt;
+
+          const cx = car.pos.x - Math.sin(car.heading) * car.speed * dt;
+          const cz = car.pos.z - Math.cos(car.heading) * car.speed * dt;
+          if (!isBlockedXZ(cx, cz, 2.05, 0)) {
+            car.pos.x = cx;
+            car.pos.z = cz;
+          } else {
+            car.speed *= -0.25;
+          }
+
+          car.wheels.forEach(w => { w.rotation.x -= car.speed * 1.85 * dt; });
+          car.mesh.position.set(car.pos.x, 0, car.pos.z);
+          car.mesh.rotation.y = car.heading;
+          HC.state.pos.set(car.pos.x, 0, car.pos.z);
+        } else {
+          // 步行/冲刺/跳跃
+          const speed = (isSprinting ? HC.config.sprintSpeed : HC.config.walkSpeed) * dt;
+          const forward = new THREE.Vector3(-Math.sin(HC.state.yaw), 0, -Math.cos(HC.state.yaw));
+          const right = new THREE.Vector3(Math.cos(HC.state.yaw), 0, -Math.sin(HC.state.yaw));
+
+          const mag = Math.hypot(moveX, moveZ);
+          if (mag > 0.05) {
+            const nxUnit = moveX / Math.max(1, mag);
+            const nzUnit = moveZ / Math.max(1, mag);
+            const dx = (right.x * nxUnit - forward.x * nzUnit) * speed;
+            const dz = (right.z * nxUnit - forward.z * nzUnit) * speed;
+
+            const tryX = HC.state.pos.x + dx;
+            const tryZ = HC.state.pos.z + dz;
+            if (!isBlockedXZ(tryX, HC.state.pos.z, 0.72, HC.state.pos.y)) HC.state.pos.x = tryX;
+            if (!isBlockedXZ(HC.state.pos.x, tryZ, 0.72, HC.state.pos.y)) HC.state.pos.z = tryZ;
+
+            playerRig.root.rotation.y = Math.atan2(-dx, -dz);
+            playerRig.walkPhase += (isSprinting ? 14 : 9.5) * dt;
+            const swing = Math.sin(playerRig.walkPhase) * 0.65;
+            playerRig.leftLeg.rotation.x = swing;
+            playerRig.rightLeg.rotation.x = -swing;
+            playerRig.leftArm.rotation.x = -swing * 0.75;
+            playerRig.rightArm.rotation.x = swing * 0.75;
+          } else {
+            playerRig.leftLeg.rotation.x *= 0.8;
+            playerRig.rightLeg.rotation.x *= 0.8;
+            playerRig.leftArm.rotation.x *= 0.8;
+            playerRig.rightArm.rotation.x *= 0.8;
+          }
+
+          // 重力与立体平台/屋顶落地
+          const supportY = getGroundHeightAt(HC.state.pos.x, HC.state.pos.z, HC.state.pos.y);
+          HC.state.velY -= HC.config.gravity * dt;
+          HC.state.pos.y += HC.state.velY * dt;
+          if (HC.state.pos.y <= supportY) {
+            HC.state.pos.y = supportY;
+            HC.state.velY = 0;
+            HC.state.grounded = true;
+          }
+          playerRig.root.position.copy(HC.state.pos);
+        }
+
+        // 第三人称跟随相机
+        const camDist = HC.state.drivingCar ? 12.0 : 7.8;
+        const lookAtY = HC.state.pos.y + (HC.state.drivingCar ? 1.9 : 1.65);
+        const camX = HC.state.pos.x + Math.sin(HC.state.yaw) * Math.cos(HC.state.pitch) * camDist;
+        const camY = Math.max(1.2, HC.state.pos.y + 1.4 + Math.sin(HC.state.pitch) * camDist);
+        const camZ = HC.state.pos.z + Math.cos(HC.state.yaw) * Math.cos(HC.state.pitch) * camDist;
+
+        camera.position.set(camX, camY, camZ);
+        camera.lookAt(
+          HC.state.pos.x - Math.sin(HC.state.yaw) * 6,
+          lookAtY,
+          HC.state.pos.z - Math.cos(HC.state.yaw) * 6
+        );
+
+        // 交互提示框刷新
+        const promptEl = document.getElementById('promptBadge');
+        const inter = detectInteractTarget();
+        if (promptEl) {
+          if (inter) {
+            promptEl.textContent = inter.label;
+            promptEl.classList.remove('hidden');
+          } else {
+            promptEl.classList.add('hidden');
+          }
+        }
+
+        syncHud();
+        renderRadar();
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // 9. 窗口自适应
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    mainLoop();
+  })();
+    </script>
+</body>
+</html>
