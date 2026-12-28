@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>PRISM FALL // 棱镜坠落 - 透视音游</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+    }
+
+    body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #080914;
+      color: #f0f4ff;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    /* 通用浮层 */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 30%, rgba(28, 34, 72, 0.85), rgba(6, 7, 16, 0.94));
+      backdrop-filter: blur(8px);
+      padding: 20px;
+      transition: opacity 0.25s ease;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .title {
+      font-size: clamp(30px, 6vw, 56px);
+      font-weight: 900;
+      letter-spacing: 4px;
+      text-align: center;
+      background: linear-gradient(90deg, #4ff2ff, #b366ff, #ffcf4d);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 18px rgba(79, 242, 255, 0.4));
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      letter-spacing: 3px;
+      color: #9bb2e8;
+      margin-bottom: 24px;
+      text-align: center;
+    }
+
+    .menu-card {
+      width: min(760px, 94vw);
+      max-height: 76vh;
+      overflow-y: auto;
+      background: rgba(16, 20, 42, 0.82);
+      border: 1px solid rgba(130, 160, 255, 0.28);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 12px 48px rgba(0, 0, 0, 0.55);
+    }
+
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .tab-btn {
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.05);
+      color: #b8c8f2;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(56, 210, 255, 0.25), rgba(162, 89, 255, 0.28));
+      border-color: #5ee7ff;
+      color: #fff;
+      box-shadow: 0 0 16px rgba(94, 231, 255, 0.25);
+    }
+
+    .song-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .song-item {
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.04);
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.2s, background 0.2s;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .song-item:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .song-item.selected {
+      border-color: #ffcf4d;
+      background: linear-gradient(90deg, rgba(255, 207, 77, 0.12), rgba(120, 80, 255, 0.12));
+    }
+
+    .song-meta h3 {
+      font-size: 18px;
+      margin-bottom: 4px;
+      color: #fff;
+    }
+
+    .song-meta p {
+      font-size: 12px;
+      color: #a3b4dc;
+    }
+
+    .diff-pills {
+      display: flex;
+      gap: 8px;
+    }
+
+    .diff-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(0, 0, 0, 0.25);
+      color: #dce6ff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .diff-btn.active-easy { background: #1cb87e; border-color: #5effc2; color: #052015; }
+    .diff-btn.active-normal { background: #3b9eff; border-color: #93d0ff; color: #04182e; }
+    .diff-btn.active-hard { background: #ff4788; border-color: #ff99be; color: #2b0210; }
+
+    .free-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      padding: 10px 4px;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .lv-badge {
+      font-size: 32px;
+      font-weight: 900;
+      color: #ffcf4d;
+      text-shadow: 0 0 12px rgba(255, 207, 77, 0.5);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #4ff2ff;
+      height: 8px;
+      cursor: pointer;
+    }
+
+    .settings-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      color: #b8c8f2;
+    }
+
+    .start-btn {
+      padding: 13px 36px;
+      border-radius: 999px;
+      border: none;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: #06101f;
+      background: linear-gradient(90deg, #4ff2ff, #a970ff, #ffcf4d);
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(79, 242, 255, 0.45);
+      transition: transform 0.12s;
+    }
+
+    .start-btn:active {
+      transform: scale(0.95);
+    }
+
+    .hint-keys {
+      margin-top: 14px;
+      font-size: 12px;
+      color: #8b9fd1;
+      text-align: center;
+      line-height: 1.6;
+    }
+
+    /* 游戏内 HUD */
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px 18px;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .score-box {
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+    }
+
+    .score-val {
+      font-size: clamp(24px, 4vw, 34px);
+      font-weight: 900;
+      letter-spacing: 1px;
+      color: #fff;
+    }
+
+    .song-label {
+      font-size: 12px;
+      color: #a9bef0;
+      margin-top: 2px;
+    }
+
+    .quit-btn {
+      pointer-events: auto;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(12, 16, 32, 0.65);
+      color: #dce6ff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .progress-bar-wrap {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      z-index: 6;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #4ff2ff, #ff5ea8);
+      box-shadow: 0 0 10px #4ff2ff;
+    }
+
+    /* 结算界面 */
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 18px 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+    }
+
+    .grade-badge {
+      font-size: 64px;
+      font-weight: 900;
+      text-align: center;
+      line-height: 1;
+      margin: 6px 0;
+      background: linear-gradient(180deg, #fff5a8, #ffaa00);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 20px rgba(255, 190, 40, 0.5));
+    }
+
+    .legend-row {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+      font-size: 12px;
+      color: #c2d1f5;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="progress-bar-wrap hidden" id="progressWrap">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- 顶部 HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="score-box">
+        <div class="score-val" id="scoreDisplay">0000000</div>
+        <div class="song-label" id="hudSongLabel">PRISM FALL</div>
+      </div>
+      <button class="quit-btn" id="quitBtn">退出 / 返回</button>
+    </div>
+  </div>
+
+  <!-- 主菜单 -->
+  <div class="overlay" id="menuOverlay">
+    <div class="title">PRISM FALL</div>
+    <div class="subtitle">棱镜坠落 · 3D 透视下落式音游</div>
+
+    <div class="menu-card">
+      <div class="mode-tabs">
+        <button class="tab-btn active" id="tabStory">🎵 精选曲目模式</button>
+        <button class="tab-btn" id="tabFree">⚡ 自由 4K 模式</button>
+      </div>
+
+      <!-- 精选曲目面板 -->
+      <div id="panelStory">
+        <div class="song-list" id="songList"></div>
+      </div>
+
+      <!-- 自由4K面板 -->
+      <div id="panelFree" class="hidden">
+        <div class="free-panel">
+          <div class="slider-row">
+            <div class="slider-header">
+              <span>自定义难度 (密度 / 双押 / 三押 / 四押 / 长条)</span>
+              <span class="lv-badge" id="freeLvVal">Lv.5</span>
+            </div>
+            <input type="range" id="freeLvSlider" min="1" max="10" step="1" value="5" />
+          </div>
+          <p id="freeDesc" style="font-size: 13px; color: #a9bef0; line-height: 1.6;">
+            当前配置：中等密度，包含双押与舒适长条，跟随 136 BPM 电子舞曲节奏智能生成。
+          </p>
+        </div>
+      </div>
+
+      <div class="settings-bar">
+        <div class="speed-control">
+          <span>流速: <strong id="speedVal">7.5</strong></span>
+          <input type="range" id="speedSlider" min="4.0" max="12.0" step="0.5" value="7.5" style="width:120px;" />
+        </div>
+        <button class="start-btn" id="startBtn">START PLAY</button>
+      </div>
+
+      <div class="legend-row">
+        <span><i class="dot" style="background:#38f2ff"></i>青色 TAP 单击</span>
+        <span><i class="dot" style="background:#ffcf4d"></i>金色 FLICK 滑键/轻点</span>
+        <span><i class="dot" style="background:#ff4da6"></i>玫红 HOLD 长条</span>
+      </div>
+      <div class="hint-keys">
+        💻 电脑按键：<strong>D / F / J / K</strong>（分别对应 4 条轨道） ｜ 📱 平板/手机：直接点击下方判定区支持多点触控<br />
+        ✨ 创新机制：连击积攒 <strong>棱镜超载 (FEVER)</strong>，蓄满后进入流光状态，得分 ×1.5！
+      </div>
+    </div>
+  </div>
+
+  <!-- 结算界面 -->
+  <div class="overlay hidden" id="resultOverlay">
+    <div class="menu-card" style="max-width: 460px; text-align: center;">
+      <div style="font-size: 13px; letter-spacing: 2px; color: #9bb2e8;" id="resTitle">STAGE CLEAR</div>
+      <div class="grade-badge" id="resGrade">S</div>
+      <div style="font-size: 32px; font-weight: 900; font-variant-numeric: tabular-nums;" id="resScore">0000000</div>
+
+      <div class="result-grid">
+        <div class="stat-box"><span style="color:#4ff2ff">PERFECT</span><strong id="resPerf">0</strong></div>
+        <div class="stat-box"><span style="color:#ffcf4d">GREAT</span><strong id="resGreat">0</strong></div>
+        <div class="stat-box"><span style="color:#ff7e5f">GOOD</span><strong id="resGood">0</strong></div>
+        <div class="stat-box"><span style="color:#ff4769">MISS</span><strong id="resMiss">0</strong></div>
+        <div class="stat-box" style="grid-column: span 2;"><span>最大连击 MAX COMBO</span><strong id="resCombo">0</strong></div>
+      </div>
+
+      <div style="display:flex; gap:12px; justify-content:center; margin-top: 10px;">
+        <button class="tab-btn" id="resMenuBtn" style="padding:12px 24px;">返回菜单</button>
+        <button class="start-btn" id="resRetryBtn" style="padding:12px 28px;">再来一局</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // ======================== 1. 基础配置与曲库定义 ========================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // MIDI转频率
+  const m2f = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+  // 精选 3 首原创合成器曲目（音符全部采用音乐和声进行，踩点清晰）
+  const SONGS = [
+    {
+      id: 'starlight',
+      title: 'Starlight Prism',
+      artist: 'Synthesizer Original',
+      bpm: 124,
+      bars: 20, // 约 38 秒精炼高燃
+      color: '#4ff2ff',
+      rootNotes: [48, 53, 55, 52], // C - F - G - E 根音循环
+      melodyScale: [60, 62, 64, 67, 69, 72, 74, 76], // C大调五声+扩展
+      pattern: [0, 2, 4, 2, 5, 4, 3, 2, 0, 3, 5, 6, 4, 2, 1, 0],
+      diffs: { easy: 'EASY 3', normal: 'NORMAL 6', hard: 'HARD 9' }
+    },
+    {
+      id: 'cyberpulse',
+      title: 'Neon Overdrive',
+      artist: 'Electro Future Core',
+      bpm: 136,
+      bars: 22,
+      color: '#ff4da6',
+      rootNotes: [45, 41, 43, 40], // Am - F - G - E
+      melodyScale: [57, 60, 62, 64, 67, 69, 72, 76],
+      pattern: [0, 0, 4, 3, 2, 5, 4, 2, 1, 3, 6, 5, 4, 2, 3, 0],
+      diffs: { easy: 'EASY 4', normal: 'NORMAL 7', hard: 'HARD 10' }
+    },
+    {
+      id: 'aurora',
+      title: 'Aurora Sanctuary',
+      artist: 'Artcore Melody',
+      bpm: 146,
+      bars: 24,
+      color: '#ffcf4d',
+      rootNotes: [50, 46, 48, 45], // Dm - Bb - C - A
+      melodyScale: [62, 65, 67, 69, 72, 74, 77, 79],
+      pattern: [0, 2, 5, 4, 7, 5, 4, 2, 3, 5, 6, 4, 2, 1, 4, 0],
+      diffs: { easy: 'EASY 5', normal: 'NORMAL 8', hard: 'HARD 11' }
+    }
+  ];
+
+  // ======================== 2. Web Audio 高质量实时音乐合成器 ========================
+  class MusicEngine {
+    constructor() {
+      this.ctx = null;
+      this.master = null;
+      this.scheduled = [];
+      this.beatDur = 0.5;
+    }
+
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioCtx();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0.55;
+        this.master.connect(this.ctx.destination);
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+    }
+
+    playKick(time) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(150, time);
+      osc.frequency.exponentialRampToValueAtTime(38, time + 0.12);
+      gain.gain.setValueAtTime(0.9, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.22);
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(time);
+      osc.stop(time + 0.24);
+    }
+
+    playSnare(time) {
+      const bufSize = this.ctx.sampleRate * 0.12;
+      const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buf;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.value = 1200;
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.32, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.12);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.master);
+      noise.start(time);
+      noise.stop(time + 0.13);
+    }
+
+    playHat(time, open = false) {
+      const dur = open ? 0.12 : 0.045;
+      const bufSize = this.ctx.sampleRate * dur;
+      const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buf;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.value = 6500;
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(open ? 0.12 : 0.07, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.master);
+      noise.start(time);
+      noise.stop(time + dur + 0.01);
+    }
+
+    playBass(time, freq, dur) {
+      const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, time);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(420, time);
+      filter.frequency.exponentialRampToValueAtTime(140, time + dur);
+      gain.gain.setValueAtTime(0.26, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.master);
+      osc.start(time);
+      osc.stop(time + dur + 0.02);
+    }
+
+    playLead(time, freq, dur, bright = 1) {
+      const osc1 = this.ctx.createOscillator();
+      const osc2 = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc1.type = 'triangle';
+      osc2.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, time);
+      osc2.frequency.setValueAtTime(freq * 2, time); // 泛音增加琉璃感
+
+      gain.gain.setValueAtTime(0.001, time);
+      gain.gain.linearRampToValueAtTime(0.18 * bright, time + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(this.master);
+      osc1.start(time);
+      osc2.start(time);
+      osc1.stop(time + dur + 0.02);
+      osc2.stop(time + dur + 0.02);
+    }
+
+    playHitSfx(type) {
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      if (type === 'flick') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(1760, now + 0.06);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+      } else {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(640, now);
+        osc.frequency.exponentialRampToValueAtTime(320, now + 0.04);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      }
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    }
+
+    // 精确预排整首歌的音频事件（保证零延迟音画同步）
+    scheduleSong(song, startTime) {
+      this.beatDur = 60 / song.bpm;
+      const totalBeats = song.bars * 4;
+      for (let b = 0; b < totalBeats; b++) {
+        const t = startTime + b * this.beatDur;
+        const barIdx = Math.floor(b / 4);
+        const beatInBar = b % 4;
+        const rootMidi = song.rootNotes[barIdx % song.rootNotes.length];
+
+        // 鼓组：四四拍稳固踩点
+        this.playKick(t);
+        if (beatInBar === 1 || beatInBar === 3) {
+          this.playSnare(t);
+        }
+        // 踩镲：正拍+反拍
+        this.playHat(t, false);
+        this.playHat(t + this.beatDur * 0.5, beatInBar === 3);
+
+        // 贝斯：反拍弹性推进
+        this.playBass(t + this.beatDur * 0.5, m2f(rootMidi), this.beatDur * 0.48);
+
+        // 主旋律：16步循环，副歌段（中间）提升亮度与八度
+        const isChorus = barIdx >= 4 && barIdx < song.bars - 4;
+        const p1 = song.pattern[(b * 2) % song.pattern.length];
+        const p2 = song.pattern[(b * 2 + 1) % song.pattern.length];
+        const oct = isChorus ? 12 : 0;
+
+        this.playLead(t, m2f(song.melodyScale[p1] + oct), this.beatDur * 0.45, isChorus ? 1.15 : 0.85);
+        this.playLead(t + this.beatDur * 0.5, m2f(song.melodyScale[p2] + oct), this.beatDur * 0.45, isChorus ? 1.05 : 0.75);
+      }
+      return totalBeats * this.beatDur;
+    }
+
+    stopAll() {
+      if (this.ctx) {
+        this.ctx.close();
+        this.ctx = null;
+      }
+    }
+  }
+
+  const audio = new MusicEngine();
+
+  // ======================== 3. 铺面生成器（舒适不粪铺） ========================
+  function generateStoryChart(song, diff) {
+    const notes = [];
+    const beatDur = 60 / song.bpm;
+    const totalBeats = song.bars * 4;
+    let lastLane = -1;
+
+    // 辅助函数：挑选与上一个轨道不同的舒适轨道，避免单指连续狂点
+    const pickLane = (avoid = -1) => {
+      let l = Math.floor(Math.random() * 4);
+      if (l === avoid) l = (l + 1 + Math.floor(Math.random() * 3)) % 4;
+      return l;
+    };
+
+    // 前 1 小节留白热身
+    for (let b = 4; b < totalBeats - 2; b++) {
+      const t = b * beatDur;
+      const beatInBar = b % 4;
+      const barIdx = Math.floor(b / 4);
+      const isChorus = barIdx >= 4 && barIdx < song.bars - 4;
+
+      if (diff === 'easy') {
+        // Easy：稳踩正拍，少量双押与长条，极佳入门手感
+        if (beatInBar === 0 || beatInBar === 2) {
+          const lane = pickLane(lastLane);
+          lastLane = lane;
+          if (barIdx % 4 === 0 && beatInBar === 0) {
+            notes.push({ lane, time: t, endTime: t + beatDur * 1.5, type: 'hold' });
+          } else {
+            notes.push({ lane, time: t, endTime: t, type: 'tap' });
+          }
+        } else if (isChorus && beatInBar === 3 && barIdx % 2 === 0) {
+          const lane = pickLane(lastLane);
+          lastLane = lane;
+          notes.push({ lane, time: t, endTime: t, type: 'flick' });
+        }
+      } else if (diff === 'normal') {
+        // Normal：正拍 + 副歌反拍交互 + 舒适双押 + 长条
+        const lane = pickLane(lastLane);
+        lastLane = lane;
+        if (beatInBar === 0 && barIdx % 2 === 1) {
+          notes.push({ lane, time: t, endTime: t, type: 'tap' });
+          notes.push({ lane: (lane + 2) % 4, time: t, endTime: t, type: 'tap' });
+        } else if (beatInBar === 2 && barIdx % 3 === 0) {
+          notes.push({ lane, time: t, endTime: t + beatDur, type: 'hold' });
+        } else if (beatInBar === 3 && isChorus) {
+          notes.push({ lane, time: t, endTime: t, type: 'flick' });
+        } else {
+          notes.push({ lane, time: t, endTime: t, type: 'tap' });
+        }
+        // 反拍衔接（双手交互）
+        if (isChorus && (beatInBar === 1 || beatInBar === 3)) {
+          const subLane = pickLane(lane);
+          notes.push({ lane: subLane, time: t + beatDur * 0.5, endTime: t + beatDur * 0.5, type: 'tap' });
+          lastLane = subLane;
+        }
+      } else {
+        // Hard：高燃流式交互、双押重音、滑键收尾、长条配单点
+        const lane = pickLane(lastLane);
+        lastLane = lane;
+        if (beatInBar === 0) {
+          notes.push({ lane, time: t, endTime: t, type: 'tap' });
+          notes.push({ lane: (lane + 2) % 4, time: t, endTime: t, type: 'flick' });
+        } else if (beatInBar === 1 && barIdx % 2 === 0) {
+          notes.push({ lane, time: t, endTime: t + beatDur * 0.85, type: 'hold' });
+          notes.push({ lane: (lane + 1) % 4, time: t + beatDur * 0.5, endTime: t + beatDur * 0.5, type: 'tap' });
+        } else {
+          notes.push({ lane, time: t, endTime: t, type: beatInBar === 3 ? 'flick' : 'tap' });
+          const subLane = pickLane(lane);
+          notes.push({ lane: subLane, time: t + beatDur * 0.5, endTime: t + beatDur * 0.5, type: 'tap' });
+          lastLane = subLane;
+        }
+        // 副歌加入 16 分小楼梯（左右手顺手）
+        if (isChorus && beatInBar === 2) {
+          notes.push({ lane: (lane + 1) % 4, time: t + beatDur * 0.25, endTime: t + beatDur * 0.25, type: 'tap' });
+          notes.push({ lane: (lane + 2) % 4, time: t + beatDur * 0.5, endTime: t + beatDur * 0.5, type: 'tap' });
+        }
+      }
+    }
+    return notes.sort((a, b) => a.time - b.time);
+  }
+
+  // 自由 4K 模式：根据难度 1~10 动态生成单押、双押、三押、四押、长条
+  function generateFree4kChart(song, level) {
+    const notes = [];
+    const beatDur = 60 / song.bpm;
+    const totalBeats = song.bars * 4;
+    const step = level >= 7 ? 0.25 : 0.5; // 高难引入 16 分音符
+
+    for (let b = 4; b < totalBeats - 2; b += step) {
+      const t = b * beatDur;
+      // 决定当前时间点是否出键（难度越高密度越大）
+      const densityProb = 0.28 + level * 0.068;
+      if (Math.random() > densityProb) continue;
+
+      // 决定同时押几键 (1~4)
+      let chordSize = 1;
+      const r = Math.random();
+      if (level >= 9 && r < 0.07) chordSize = 4;
+      else if (level >= 6 && r < 0.16 + (level - 6) * 0.04) chordSize = 3;
+      else if (level >= 3 && r < 0.25 + (level - 3) * 0.04) chordSize = 2;
+
+      const lanes = [0, 1, 2, 3].sort(() => Math.random() - 0.5).slice(0, chordSize);
+      for (const lane of lanes) {
+        const isHold = chordSize <= 2 && Math.random() < (0.14 + level * 0.01);
+        const isFlick = !isHold && Math.random() < 0.18;
+        notes.push({
+          lane,
+          time: t,
+          endTime: isHold ? t + beatDur * 0.5 : t,
+          type: isHold ? 'hold' : (isFlick ? 'flick' : 'tap')
+        });
+      }
+    }
+    return notes.sort((a, b) => a.time - b.time);
+  }
+
+  // ======================== 4. 游戏状态与渲染 ========================
+  let selectedMode = 'story'; // 'story' | 'free'
+  let selectedSongIdx = 0;
+  let selectedDiff = 'normal';
+  let freeLevel = 5;
+  let noteSpeed = 7.5;
+
+  let isPlaying = false;
+  let currentSong = SONGS[0];
+  let songStartTime = 0;
+  let songDuration = 30;
+  let notes = [];
+
+  // 判定与分数
+  let score = 0;
+  let combo = 0;
+  let maxCombo = 0;
+  let fever = 0; // 0~100
+  let feverActive = false;
+  let counts = { perfect: 0, great: 0, good: 0, miss: 0 };
+
+  // 视觉反馈
+  const lanePressed = [false, false, false, false];
+  const laneFlash = [0, 0, 0, 0];
+  let particles = [];
+  let judgeText = { text: '', color: '#fff', alpha: 0, scale: 1 };
+
+  // 3D 透视坐标投影函数
+  let W = 0, H = 0;
+  function resize() {
+    W = canvas.width = window.innerWidth * window.devicePixelRatio;
+    H = canvas.height = window.innerHeight * window.devicePixelRatio;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function getTrackMetrics() {
+    const horizonY = H * 0.16;
+    const hitY = H * 0.84;
+    const topW = Math.min(W * 0.18, 220 * window.devicePixelRatio);
+    const botW = Math.min(W * 0.88, 760 * window.devicePixelRatio);
+    const cx = W * 0.5;
+    return { horizonY, hitY, topW, botW, cx };
+  }
+
+  // 给定 z (0=地平线远处, 1=判定线) 和轨道索引 (0~4) 计算屏幕坐标
+  function project(laneFloat, z, m) {
+    // 非线性透视插值，还原 Arcaea / PJSK 的空间纵深感
+    const p = Math.pow(Math.max(0, z), 2.1);
+    const y = m.horizonY + (m.hitY - m.horizonY) * p;
+    const widthAtY = m.topW + (m.botW - m.topW) * p;
+    const x = m.cx - widthAtY * 0.5 + (widthAtY * laneFloat) / 4;
+    return { x, y, scale: 0.25 + 0.75 * p, w: widthAtY / 4 };
+  }
+
+  // ======================== 5. 判定与输入系统 ========================
+  const KEY_MAP = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3 };
+  const activeTouches = new Map(); // touchId -> lane
+
+  function spawnParticles(lane, color) {
+    const m = getTrackMetrics();
+    const pt = project(lane + 0.5, 1, m);
+    for (let i = 0; i < 14; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (3 + Math.random() * 8) * window.devicePixelRatio;
+      particles.push({
+        x: pt.x, y: pt.y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 3 * window.devicePixelRatio,
+        life: 1, color, size: (3 + Math.random() * 5) * window.devicePixelRatio
+      });
+    }
+  }
+
+  function applyJudge(kind) {
+    if (kind === 'perfect') {
+      counts.perfect++; combo++;
+      score += Math.round((1000 + combo * 4) * (feverActive ? 1.5 : 1));
+      fever = Math.min(100, fever + 5);
+      judgeText = { text: 'PERFECT', color: '#4ff2ff', alpha: 1, scale: 1.25 };
+    } else if (kind === 'great') {
+      counts.great++; combo++;
+      score += Math.round((700 + combo * 2) * (feverActive ? 1.5 : 1));
+      fever = Math.min(100, fever + 3);
+      judgeText = { text: 'GREAT', color: '#ffcf4d', alpha: 1, scale: 1.15 };
+    } else if (kind === 'good') {
+      counts.good++; combo = 0;
+      score += 350;
+      judgeText = { text: 'GOOD', color: '#ff8a5c', alpha: 1, scale: 1.05 };
+    } else {
+      counts.miss++; combo = 0;
+      fever = Math.max(0, fever - 12);
+      judgeText = { text: 'MISS', color: '#ff4769', alpha: 1, scale: 1.0 };
+    }
+    if (combo > maxCombo) maxCombo = combo;
+    if (fever >= 100 && !feverActive) feverActive = true;
+    document.getElementById('scoreDisplay').textContent = String(score).padStart(7, '0');
+  }
+
+  function handleLaneDown(lane) {
+    lanePressed[lane] = true;
+    laneFlash[lane] = 1;
+    if (!isPlaying || !audio.ctx) return;
+
+    const nowSong = audio.ctx.currentTime - songStartTime;
+    // 查找该轨道最近的可判定音符
+    let best = null;
+    let bestDiff = 0.22; // 最大判定窗口 220ms
+    for (const n of notes) {
+      if (n.lane !== lane || n.hit || n.missed) continue;
+      const d = Math.abs(n.time - nowSong);
+      if (d < bestDiff) {
+        bestDiff = d;
+        best = n;
+      }
+    }
+
+    if (best) {
+      audio.playHitSfx(best.type);
+      const color = best.type === 'flick' ? '#ffcf4d' : (best.type === 'hold' ? '#ff4da6' : '#4ff2ff');
+      spawnParticles(lane, color);
+      if (best.type === 'hold') {
+        best.holding = true;
+        best.hit = true;
+      } else {
+        best.hit = true;
+      }
+      if (bestDiff <= 0.065) applyJudge('perfect');
+      else if (bestDiff <= 0.125) applyJudge('great');
+      else applyJudge('good');
+    }
+  }
+
+  function handleLaneUp(lane) {
+    lanePressed[lane] = false;
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat) return;
+    const lane = KEY_MAP[e.code];
+    if (lane !== undefined) handleLaneDown(lane);
+  });
+  window.addEventListener('keyup', (e) => {
+    const lane = KEY_MAP[e.code];
+    if (lane !== undefined) handleLaneUp(lane);
+  });
+
+  // 触屏多点支持
+  function getTouchLane(clientX) {
+    const x = clientX * window.devicePixelRatio;
+    const m = getTrackMetrics();
+    const left = m.cx - m.botW * 0.5;
+    const ratio = (x - left) / m.botW;
+    return Math.max(0, Math.min(3, Math.floor(ratio * 4)));
+  }
+
+  canvas.addEventListener('touchstart', (e) => {
+    if (!isPlaying) return;
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      const lane = getTouchLane(t.clientX);
+      activeTouches.set(t.identifier, lane);
+      handleLaneDown(lane);
+    }
+  }, { passive: false });
+
+  canvas.addEventListener('touchend', (e) => {
+    for (const t of e.changedTouches) {
+      const lane = activeTouches.get(t.identifier);
+      if (lane !== undefined) {
+        handleLaneUp(lane);
+        activeTouches.delete(t.identifier);
+      }
+    }
+  });
+
+  canvas.addEventListener('mousedown', (e) => {
+    if (!isPlaying) return;
+    handleLaneDown(getTouchLane(e.clientX));
+  });
+  window.addEventListener('mouseup', () => {
+    for (let i = 0; i < 4; i++) lanePressed[i] = false;
+  });
+
+  // ======================== 6. 主渲染循环 ========================
+  function drawFrame() {
+    requestAnimationFrame(drawFrame);
+    const dpr = window.devicePixelRatio;
+    const m = getTrackMetrics();
+
+    // 背景渐变与节拍脉冲
+    const nowSong = isPlaying && audio.ctx ? audio.ctx.currentTime - songStartTime : 0;
+    const beatPulse = isPlaying ? Math.pow(1 - ((nowSong * (currentSong.bpm / 60)) % 1), 3) : 0;
+
+    const bgGrad = ctx.createRadialGradient(m.cx, m.horizonY, 10, m.cx, H * 0.6, H);
+    bgGrad.addColorStop(0, feverActive ? `rgba(120, 40, 160, ${0.45 + beatPulse * 0.25})` : `rgba(34, 52, 110, ${0.35 + beatPulse * 0.18})`);
+    bgGrad.addColorStop(1, '#060711');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // 绘制 3D 透视轨道底板
+    const tl = project(0, 0, m), tr = project(4, 0, m);
+    const bl = project(0, 1.15, m), br = project(4, 1.15, m);
+    ctx.beginPath();
+    ctx.moveTo(tl.x, tl.y); ctx.lineTo(tr.x, tr.y);
+    ctx.lineTo(br.x, br.y); ctx.lineTo(bl.x, bl.y);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(10, 14, 30, 0.85)';
+    ctx.fill();
+
+    // 轨道边缘发光线
+    ctx.strokeStyle = feverActive ? '#ffcf4d' : 'rgba(79, 242, 255, 0.55)';
+    ctx.lineWidth = (feverActive ? 4 : 2.5) * dpr;
+    ctx.stroke();
+
+    // 轨道分隔线
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.lineWidth = 1.5 * dpr;
+    for (let i = 1; i < 4; i++) {
+      const top = project(i, 0, m), bot = project(i, 1.15, m);
+      ctx.beginPath();
+      ctx.moveTo(top.x, top.y);
+      ctx.lineTo(bot.x, bot.y);
+      ctx.stroke();
+    }
+
+    // 判定光柱反馈
+    for (let i = 0; i < 4; i++) {
+      if (lanePressed[i]) laneFlash[i] = Math.max(laneFlash[i], 0.75);
+      if (laneFlash[i] > 0.01) {
+        const l0 = project(i, 0, m), r0 = project(i + 1, 0, m);
+        const l1 = project(i, 1.05, m), r1 = project(i + 1, 1.05, m);
+        const grad = ctx.createLinearGradient(0, l0.y, 0, l1.y);
+        grad.addColorStop(0, 'rgba(79,242,255,0)');
+        grad.addColorStop(1, `rgba(79,242,255,${laneFlash[i] * 0.38})`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(l0.x, l0.y); ctx.lineTo(r0.x, r0.y);
+        ctx.lineTo(r1.x, r1.y); ctx.lineTo(l1.x, l1.y);
+        ctx.closePath();
+        ctx.fill();
+        laneFlash[i] *= 0.88;
+      }
+    }
+
+    // 判定线
+    const hl = project(0, 1, m), hr = project(4, 1, m);
+    ctx.strokeStyle = feverActive ? '#ffcf4d' : '#ffffff';
+    ctx.lineWidth = 5 * dpr;
+    ctx.shadowBlur = 18 * dpr;
+    ctx.shadowColor = feverActive ? '#ffcf4d' : '#4ff2ff';
+    ctx.beginPath();
+    ctx.moveTo(hl.x, hl.y);
+    ctx.lineTo(hr.x, hr.y);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    if (!isPlaying) return;
+
+    // 进度条
+    document.getElementById('progressBar').style.width = `${Math.min(100, (nowSong / songDuration) * 100)}%`;
+
+    // FEVER 能量消耗
+    if (feverActive) {
+      fever -= 0.14;
+      if (fever <= 0) { fever = 0; feverActive = false; }
+    }
+
+    // 绘制下落的音符
+    const approachTime = 2.6 - (noteSpeed - 4) * 0.18; // 流速映射
+    for (const n of notes) {
+      // 长条持续判定
+      if (n.type === 'hold' && n.holding) {
+        if (nowSong >= n.endTime) {
+          n.holding = false;
+          applyJudge('perfect');
+          spawnParticles(n.lane, '#ff4da6');
+        } else if (!lanePressed[n.lane]) {
+          n.holding = false;
+        }
+      }
+
+      // 超时 Miss
+      if (!n.hit && !n.missed && nowSong - n.time > 0.22) {
+        n.missed = true;
+        applyJudge('miss');
+      }
+
+      const zHead = 1 - (n.time - nowSong) / approachTime;
+      const zTail = 1 - (n.endTime - nowSong) / approachTime;
+
+      if (zHead < 0 || zTail > 1.2) continue;
+
+      if (n.type === 'hold') {
+        const z1 = Math.max(0, Math.min(1, zHead));
+        const z2 = Math.max(0, Math.min(1.05, zTail));
+        if (z1 > z2 && (n.holding || !n.missed)) {
+          const p1l = project(n.lane + 0.15, z1, m), p1r = project(n.lane + 0.85, z1, m);
+          const p2l = project(n.lane + 0.15, z2, m), p2r = project(n.lane + 0.85, z2, m);
+          ctx.fillStyle = n.holding ? 'rgba(255, 110, 190, 0.85)' : 'rgba(255, 77, 166, 0.52)';
+          ctx.beginPath();
+          ctx.moveTo(p2l.x, p2l.y); ctx.lineTo(p2r.x, p2r.y);
+          ctx.lineTo(p1r.x, p1r.y); ctx.lineTo(p1l.x, p1l.y);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      if (!n.hit && zHead >= 0 && zHead <= 1.15) {
+        const pl = project(n.lane + 0.08, zHead, m);
+        const pr = project(n.lane + 0.92, zHead, m);
+        const h = Math.max(6, 20 * pl.scale) * dpr;
+
+        let fill = '#4ff2ff';
+        if (n.type === 'flick') fill = '#ffcf4d';
+        else if (n.type === 'hold') fill = '#ff4da6';
+
+        ctx.fillStyle = fill;
+        ctx.shadowBlur = 12 * dpr;
+        ctx.shadowColor = fill;
+        ctx.fillRect(pl.x, pl.y - h * 0.5, pr.x - pl.x, h);
+        ctx.shadowBlur = 0;
+
+        // Flick 键专属向上箭头标识
+        if (n.type === 'flick') {
+          const cx = (pl.x + pr.x) * 0.5;
+          ctx.fillStyle = '#fff';
+          ctx.beginPath();
+          ctx.moveTo(cx, pl.y - h * 1.4);
+          ctx.lineTo(cx - h * 0.7, pl.y - h * 0.6);
+          ctx.lineTo(cx + h * 0.7, pl.y - h * 0.6);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+
+    // 绘制打击粒子
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx; p.y += p.vy;
+      p.life -= 0.045;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // 居中显示 Combo 与 判定文字
+    if (combo > 1) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = feverActive ? '#ffcf4d' : 'rgba(255,255,255,0.92)';
+      ctx.font = `900 ${Math.round(52 * dpr)}px sans-serif`;
+      ctx.fillText(combo, m.cx, H * 0.36);
+      ctx.font = `700 ${Math.round(14 * dpr)}px sans-serif`;
+      ctx.fillStyle = '#9bb2e8';
+      ctx.fillText('COMBO', m.cx, H * 0.36 + 22 * dpr);
+      ctx.restore();
+    }
+
+    if (judgeText.alpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = judgeText.alpha;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = judgeText.color;
+      ctx.font = `900 ${Math.round(30 * judgeText.scale * dpr)}px sans-serif`;
+      ctx.fillText(judgeText.text, m.cx, H * 0.48);
+      ctx.restore();
+      judgeText.alpha *= 0.92;
+      judgeText.scale += (1 - judgeText.scale) * 0.2;
+    }
+
+    // 底部 Fever 能量槽
+    const fw = Math.min(340 * dpr, W * 0.55);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fillRect(m.cx - fw / 2, H - 22 * dpr, fw, 6 * dpr);
+    ctx.fillStyle = feverActive ? '#ffcf4d' : '#4ff2ff';
+    ctx.fillRect(m.cx - fw / 2, H - 22 * dpr, fw * (fever / 100), 6 * dpr);
+
+    // 歌曲结束结算
+    if (nowSong >= songDuration + 1.2) {
+      finishGame();
+    }
+  }
+
+  // ======================== 7. UI 交互绑定 ========================
+  function renderSongList() {
+    const list = document.getElementById('songList');
+    list.innerHTML = '';
+    SONGS.forEach((s, idx) => {
+      const item = document.createElement('div');
+      item.className = `song-item ${idx === selectedSongIdx ? 'selected' : ''}`;
+      item.innerHTML = `
+        <div class="song-meta">
+          <h3>${s.title}</h3>
+          <p>${s.artist} · ${s.bpm} BPM</p>
+        </div>
+        <div class="diff-pills">
+          <button class="diff-btn ${idx === selectedSongIdx && selectedDiff === 'easy' ? 'active-easy' : ''}" data-d="easy">${s.diffs.easy}</button>
+          <button class="diff-btn ${idx === selectedSongIdx && selectedDiff === 'normal' ? 'active-normal' : ''}" data-d="normal">${s.diffs.normal}</button>
+          <button class="diff-btn ${idx === selectedSongIdx && selectedDiff === 'hard' ? 'active-hard' : ''}" data-d="hard">${s.diffs.hard}</button>
+        </div>
+      `;
+      item.addEventListener('click', (e) => {
+        selectedSongIdx = idx;
+        if (e.target.dataset.d) selectedDiff = e.target.dataset.d;
+        renderSongList();
+      });
+      list.appendChild(item);
+    });
+  }
+
+  document.getElementById('tabStory').addEventListener('click', () => {
+    selectedMode = 'story';
+    document.getElementById('tabStory').classList.add('active');
+    document.getElementById('tabFree').classList.remove('active');
+    document.getElementById('panelStory').classList.remove('hidden');
+    document.getElementById('panelFree').classList.add('hidden');
+  });
+
+  document.getElementById('tabFree').addEventListener('click', () => {
+    selectedMode = 'free';
+    document.getElementById('tabFree').classList.add('active');
+    document.getElementById('tabStory').classList.remove('active');
+    document.getElementById('panelFree').classList.remove('hidden');
+    document.getElementById('panelStory').classList.add('hidden');
+  });
+
+  document.getElementById('freeLvSlider').addEventListener('input', (e) => {
+    freeLevel = Number(e.target.value);
+    document.getElementById('freeLvVal').textContent = `Lv.${freeLevel}`;
+    const desc = freeLevel <= 2 ? '轻松入门：单键为主，节奏舒缓。'
+      : freeLevel <= 5 ? '中等密度：包含双押与舒适长条，踩点爽快。'
+      : freeLevel <= 8 ? '进阶挑战：16分流式交互、频繁双押与三押。'
+      : '魔王领域：高密纵连、三押与四押齐飞，挑战极限！';
+    document.getElementById('freeDesc').textContent = `当前配置：${desc}`;
+  });
+
+  document.getElementById('speedSlider').addEventListener('input', (e) => {
+    noteSpeed = Number(e.target.value);
+    document.getElementById('speedVal').textContent = noteSpeed.toFixed(1);
+  });
+
+  function startGame() {
+    audio.init();
+    score = 0; combo = 0; maxCombo = 0; fever = 0; feverActive = false;
+    counts = { perfect: 0, great: 0, good: 0, miss: 0 };
+    particles = [];
+    document.getElementById('scoreDisplay').textContent = '0000000';
+
+    if (selectedMode === 'story') {
+      currentSong = SONGS[selectedSongIdx];
+      notes = generateStoryChart(currentSong, selectedDiff);
+      document.getElementById('hudSongLabel').textContent = `${currentSong.title} · ${selectedDiff.toUpperCase()}`;
+    } else {
+      currentSong = SONGS[1]; // 自由模式使用最带感的 136BPM 电音
+      notes = generateFree4kChart(currentSong, freeLevel);
+      document.getElementById('hudSongLabel').textContent = `FREE 4K · LV.${freeLevel}`;
+    }
+
+    songStartTime = audio.ctx.currentTime + 0.35;
+    songDuration = audio.scheduleSong(currentSong, songStartTime);
+    isPlaying = true;
+
+    document.getElementById('menuOverlay').classList.add('hidden');
+    document.getElementById('resultOverlay').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    document.getElementById('progressWrap').classList.remove('hidden');
+  }
+
+  function finishGame() {
+    isPlaying = false;
+    audio.stopAll();
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('progressWrap').classList.add('hidden');
+
+    const total = Math.max(1, counts.perfect + counts.great + counts.good + counts.miss);
+    const acc = (counts.perfect + counts.great * 0.7 + counts.good * 0.3) / total;
+    const grade = acc >= 0.94 ? 'S+' : acc >= 0.88 ? 'S' : acc >= 0.78 ? 'A' : acc >= 0.65 ? 'B' : 'C';
+
+    document.getElementById('resGrade').textContent = grade;
+    document.getElementById('resScore').textContent = String(score).padStart(7, '0');
+    document.getElementById('resPerf').textContent = counts.perfect;
+    document.getElementById('resGreat').textContent = counts.great;
+    document.getElementById('resGood').textContent = counts.good;
+    document.getElementById('resMiss').textContent = counts.miss;
+    document.getElementById('resCombo').textContent = maxCombo;
+    document.getElementById('resultOverlay').classList.remove('hidden');
+  }
+
+  function backToMenu() {
+    isPlaying = false;
+    audio.stopAll();
+    document.getElementById('hud').classList.add('hidden');
+    document.getElementById('progressWrap').classList.add('hidden');
+    document.getElementById('resultOverlay').classList.add('hidden');
+    document.getElementById('menuOverlay').classList.remove('hidden');
+  }
+
+  document.getElementById('startBtn').addEventListener('click', startGame);
+  document.getElementById('resRetryBtn').addEventListener('click', startGame);
+  document.getElementById('quitBtn').addEventListener('click', backToMenu);
+  document.getElementById('resMenuBtn').addEventListener('click', backToMenu);
+
+  renderSongList();
+  drawFrame();
+})();
+</script>
+</body>
+</html>
