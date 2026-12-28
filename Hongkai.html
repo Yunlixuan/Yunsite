@@ -1,0 +1,1656 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>星轨回响 · 动态视角回合战斗</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #04070d; color: #e8eef8;
+    font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  #app { width: 100vw; height: 100vh; display: flex; flex-direction: column; background: #04070d; }
+  #stage-wrap { flex: 1; position: relative; overflow: hidden; }
+  canvas#game { width: 100%; height: 100%; display: block; }
+
+  #top-bar {
+    position: absolute; top: 8px; left: 8px; right: 8px;
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 8px; z-index: 20; pointer-events: none;
+  }
+  #action-bar {
+    display: flex; align-items: center; gap: 5px;
+    overflow-x: auto; scrollbar-width: none;
+    pointer-events: auto; padding: 2px 0; max-width: 72%;
+  }
+  #action-bar::-webkit-scrollbar { display: none; }
+  .act-chip {
+    flex: 0 0 auto; min-width: 52px; height: 46px;
+    border-radius: 9px; padding: 3px 6px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700;
+    background: rgba(8, 14, 26, 0.9);
+    border: 1px solid rgba(110, 180, 255, 0.32);
+    color: #cfe6ff; box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+  }
+  .act-chip.enemy { border-color: rgba(255, 95, 95, 0.55); color: #ffc2c2; }
+  .act-chip.current {
+    border-color: #ffd166; box-shadow: 0 0 14px rgba(255,209,102,0.6);
+    background: rgba(36, 28, 12, 0.96); transform: scale(1.06);
+  }
+  .act-chip .av { font-size: 9px; color: #8fa8c4; font-weight: 500; }
+  .act-chip .badge { font-size: 9px; color: #ffd166; }
+
+  .top-right-stack {
+    display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+    pointer-events: auto; flex-shrink: 0;
+  }
+  #sp-box {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(8, 14, 26, 0.9);
+    border: 1px solid rgba(255, 209, 102, 0.42);
+    border-radius: 11px; padding: 6px 10px;
+  }
+  #sp-box .label { font-size: 11px; color: #ffd166; font-weight: 700; }
+  .sp-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255, 209, 102, 0.5);
+  }
+  .sp-dot.on { background: #ffd166; box-shadow: 0 0 8px #ffd166; }
+
+  .cam-btn, .back-btn {
+    padding: 5px 10px; border-radius: 8px;
+    background: rgba(8, 14, 26, 0.88);
+    border: 1px solid rgba(120, 190, 255, 0.38);
+    color: #cfe6ff; font-size: 11px; font-weight: 700;
+    cursor: pointer; text-decoration: none;
+  }
+  .back-btn { border-color: rgba(255,209,102,0.55); color: #ffd166; }
+
+  #turn-banner {
+    position: absolute; top: 62px; left: 50%;
+    transform: translateX(-50%);
+    padding: 6px 16px; border-radius: 999px;
+    background: rgba(8, 14, 26, 0.88);
+    border: 1px solid rgba(255, 209, 102, 0.55);
+    color: #ffe6a6; font-size: 12px; font-weight: 700;
+    letter-spacing: 0.5px; z-index: 15;
+    opacity: 0; transition: opacity 0.2s;
+    pointer-events: none; white-space: nowrap;
+  }
+  #turn-banner.show { opacity: 1; }
+
+  #bottom-ui {
+    position: relative; z-index: 30;
+    background: linear-gradient(180deg, rgba(6,10,18,0.94), rgba(4,7,13,0.99));
+    border-top: 1px solid rgba(110, 180, 255, 0.18);
+    padding: 7px 9px 9px;
+    display: flex; flex-direction: column; gap: 7px;
+    flex-shrink: 0;
+  }
+  #char-row {
+    display: flex; gap: 7px; overflow-x: auto; scrollbar-width: none;
+  }
+  #char-row::-webkit-scrollbar { display: none; }
+  .char-card {
+    flex: 1 1 0; min-width: 104px;
+    background: rgba(14, 22, 38, 0.96);
+    border: 1px solid rgba(100, 160, 230, 0.28);
+    border-radius: 10px; padding: 6px 7px;
+    position: relative; transition: all 0.15s;
+    cursor: pointer;
+  }
+  .char-card.active {
+    border-color: #ffd166;
+    box-shadow: 0 0 14px rgba(255,209,102,0.32);
+    background: rgba(34, 28, 16, 0.96);
+  }
+  .char-card.targetable {
+    border-color: #4ade80;
+    box-shadow: 0 0 12px rgba(74,222,128,0.45);
+  }
+  .char-card.dead { opacity: 0.35; filter: grayscale(0.8); pointer-events: none; }
+  .char-top { display: flex; justify-content: space-between; align-items: center; }
+  .char-name { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .char-role { font-size: 9px; color: #8fa8c4; }
+  .bar {
+    height: 5px; border-radius: 3px; background: rgba(255,255,255,0.12);
+    margin-top: 4px; overflow: hidden;
+  }
+  .bar.hp > div { height: 100%; background: linear-gradient(90deg, #16a34a, #4ade80); transition: width 0.2s; }
+  .bar.en { height: 4px; margin-top: 3px; }
+  .bar.en > div { height: 100%; background: linear-gradient(90deg, #d97706, #fde68a); transition: width 0.2s; }
+  .status-row {
+    display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; min-height: 15px;
+  }
+  .st-tag {
+    font-size: 8px; font-weight: 700; padding: 1px 4px; border-radius: 4px;
+    line-height: 1.3;
+  }
+  .st-shield { background: rgba(59,130,246,0.25); color: #93c5fd; border: 1px solid rgba(96,165,250,0.5); }
+  .st-buff { background: rgba(244,114,182,0.22); color: #f9a8d4; border: 1px solid rgba(244,114,182,0.5); }
+
+  #action-panel {
+    display: flex; align-items: center; gap: 8px;
+    min-height: 54px;
+  }
+  #hint-text {
+    font-size: 11px; color: #9bb0ca; margin-right: auto;
+    line-height: 1.45; max-width: 38%;
+  }
+  .btn-group { display: flex; gap: 7px; flex: 1; justify-content: flex-end; }
+  .skill-btn {
+    padding: 7px 12px; border-radius: 10px;
+    border: 1px solid rgba(130, 195, 255, 0.42);
+    background: linear-gradient(160deg, #1b2b44, #0f1929);
+    color: #eef6ff; font-size: 12px; font-weight: 800;
+    cursor: pointer; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    min-width: 78px; min-height: 46px;
+    transition: all 0.12s;
+  }
+  .skill-btn .sub { font-size: 8px; font-weight: 500; color: #9ec0e6; margin-top: 2px; }
+  .skill-btn.disabled { opacity: 0.35; pointer-events: none; }
+  .skill-btn.selected { border-color: #ffd166; box-shadow: 0 0 14px rgba(255,209,102,0.55); background: #332711; }
+  .skill-btn.ult-btn {
+    background: linear-gradient(135deg, #d97706, #fbbf24);
+    border-color: #fff0b3; color: #1a1204;
+  }
+  .skill-btn.ult-btn .sub { color: #4a2c00; }
+
+  #overlay {
+    position: absolute; inset: 0; z-index: 50;
+    background: rgba(4, 8, 14, 0.94);
+    backdrop-filter: blur(6px);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 16px; overflow-y: auto;
+  }
+  #overlay.hidden { display: none; }
+  .ov-title { font-size: 24px; font-weight: 800; letter-spacing: 3px; color: #ffd166; margin-bottom: 4px; }
+  .ov-sub { font-size: 12px; color: #8fa5c0; margin-bottom: 14px; }
+  .pick-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px; width: 100%; max-width: 560px; margin-bottom: 14px;
+  }
+  .pick-card {
+    background: linear-gradient(160deg, rgba(22,34,52,0.96), rgba(10,16,26,0.98));
+    border: 1px solid rgba(100, 160, 230, 0.28);
+    border-radius: 12px; padding: 10px 12px;
+    cursor: pointer;
+  }
+  .pick-card.selected {
+    border-color: #ffd166;
+    box-shadow: 0 0 16px rgba(255,209,102,0.32);
+    background: linear-gradient(160deg, rgba(54,42,18,0.96), rgba(22,16,8,0.98));
+  }
+  .pick-card h4 { font-size: 13px; margin-bottom: 3px; }
+  .pick-card p { font-size: 10px; color: #9bb0ca; line-height: 1.4; }
+  .ov-btn {
+    padding: 12px 36px; border-radius: 12px; border: none;
+    background: linear-gradient(135deg, #ffd166, #f59e0b);
+    color: #1a1204; font-size: 16px; font-weight: 800; letter-spacing: 2px;
+    cursor: pointer;
+  }
+  .ov-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  @media (max-width: 720px) {
+    .pick-grid { grid-template-columns: 1fr; }
+    .skill-btn { min-width: 68px; padding: 6px 8px; font-size: 11px; }
+    #hint-text { font-size: 10px; }
+    .char-card { min-width: 90px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage-wrap">
+    <canvas id="game"></canvas>
+
+    <div id="top-bar">
+      <div id="action-bar"></div>
+      <div class="top-right-stack">
+        <div id="sp-box">
+          <span class="label">战技点</span>
+          <div id="sp-dots" style="display:flex;gap:4px;"></div>
+        </div>
+        <button class="cam-btn" id="cam-reset-btn">视角复位</button>
+        <a class="back-btn" href="https://yunlixuan.github.io/Yunsite/">← 返回总站</a>
+      </div>
+    </div>
+
+    <div id="turn-banner"></div>
+
+    <div id="overlay">
+      <div class="ov-title" id="ov-title">星轨回响</div>
+      <div class="ov-sub" id="ov-sub">选择 4 名角色组成队伍（已默认预选）</div>
+      <div class="pick-grid" id="pick-grid"></div>
+      <button class="ov-btn" id="ov-btn">进入战斗</button>
+    </div>
+  </div>
+
+  <div id="bottom-ui">
+    <div id="char-row"></div>
+    <div id="action-panel">
+      <div id="hint-text">等待战斗开始...</div>
+      <div class="btn-group" id="btn-group"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+
+  const VIEW_W = 1000;
+  const VIEW_H = 600;
+
+  // ================= 3D 相机 =================
+  const cam = {
+    pos: { x: 0, y: 170, z: -380 },
+    look: { x: 0, y: 52, z: 150 },
+    curPos: { x: 0, y: 170, z: -380 },
+    curLook: { x: 0, y: 52, z: 150 },
+    forward: { x: 0, y: 0, z: 1 },
+    right: { x: 1, y: 0, z: 0 },
+    up: { x: 0, y: 1, z: 0 },
+    focal: 540,
+    orbitX: 0,
+    orbitY: 0
+  };
+
+  function vSub(a, b) { return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }; }
+  function vAdd(a, b) { return { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z }; }
+  function vCross(a, b) {
+    return { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x };
+  }
+  function vNorm(a) {
+    const l = Math.hypot(a.x, a.y, a.z) || 1;
+    return { x: a.x / l, y: a.y / l, z: a.z / l };
+  }
+  function vLerp(a, b, t) {
+    return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t };
+  }
+
+  function updateCameraBasis() {
+    const f = vNorm(vSub(cam.look, cam.pos));
+    const worldUp = { x: 0, y: 1, z: 0 };
+    const r = vNorm(vCross(f, worldUp));
+    const u = vNorm(vCross(r, f));
+    cam.forward = f; cam.right = r; cam.up = u;
+    cam.curPos = { ...cam.pos };
+    cam.curLook = { ...cam.look };
+  }
+
+  function updateCamera(dt) {
+    const k = 1 - Math.exp(-dt * 5.0);
+    cam.curPos = vLerp(cam.curPos, cam.pos, k);
+    cam.curLook = vLerp(cam.curLook, cam.look, k);
+    const f = vNorm(vSub(cam.curLook, cam.curPos));
+    const worldUp = { x: 0, y: 1, z: 0 };
+    const r = vNorm(vCross(f, worldUp));
+    const u = vNorm(vCross(r, f));
+    cam.forward = f; cam.right = r; cam.up = u;
+  }
+
+  function project3D(wx, wy, wz) {
+    const dx = wx - cam.curPos.x;
+    const dy = wy - cam.curPos.y;
+    const dz = wz - cam.curPos.z;
+    const cx = dx * cam.right.x + dy * cam.right.y + dz * cam.right.z;
+    const cy = dx * cam.up.x + dy * cam.up.y + dz * cam.up.z;
+    const cz = dx * cam.forward.x + dy * cam.forward.y + dz * cam.forward.z;
+    const depth = Math.max(15, cz);
+    const scale = cam.focal / depth;
+    return {
+      x: VIEW_W / 2 + cx * scale,
+      y: VIEW_H / 2 - cy * scale,
+      scale, depth
+    };
+  }
+
+  function resize() {
+    const wrap = document.getElementById('stage-wrap');
+    const rect = wrap.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+    canvas._scale = Math.min(canvas.width / VIEW_W, canvas.height / VIEW_H);
+    canvas._ox = (canvas.width - VIEW_W * canvas._scale) / 2;
+    canvas._oy = (canvas.height - VIEW_H * canvas._scale) / 2;
+  }
+  window.addEventListener('resize', resize);
+
+  // ================= 角色与敌人 =================
+  const HERO_POOL = [
+    {
+      id: 'knight', name: '银甲骑士', role: '坦克', cls: 'knight',
+      hp: 1950, atk: 120, spd: 98, energyMax: 110, color: '#60a5fa',
+      skill: '铁壁护盾', skillType: 'allyShield', shieldAmt: 420, skillMul: 1.6,
+      desc: '单体护盾：可自由选择自己或队友施加护盾；大招全队护盾。'
+    },
+    {
+      id: 'archer', name: '星矢射手', role: '输出', cls: 'archer',
+      hp: 1250, atk: 195, spd: 122, energyMax: 120, color: '#34d399',
+      skill: '穿云箭', skillType: 'singleDamage', skillMul: 1.95,
+      desc: '单体高爆发：战技自选敌方单体；大招必杀一箭。'
+    },
+    {
+      id: 'mage', name: '星术师', role: '群攻', cls: 'mage',
+      hp: 1150, atk: 162, spd: 110, energyMax: 130, color: '#c084fc',
+      skill: '星陨术', skillType: 'aoeDamage', skillMul: 1.25,
+      desc: '群体法术：战技自动轰击全体敌人；大招星轨陨落。'
+    },
+    {
+      id: 'healer', name: '圣光祭司', role: '治疗', cls: 'healer',
+      hp: 1350, atk: 112, spd: 104, energyMax: 120, color: '#fbbf24',
+      skill: '治愈之光', skillType: 'allyHeal', healMul: 1.9,
+      desc: '单体治疗：可自由选择治疗对象；大招全队回复。'
+    },
+    {
+      id: 'bard', name: '战歌诗人', role: '增益', cls: 'bard',
+      hp: 1220, atk: 135, spd: 116, energyMax: 115, color: '#f472b6',
+      skill: '战歌鼓舞', skillType: 'aoeBuff', buffAmt: 0.32,
+      desc: '群体辅助：战技全体攻击提升；大招大幅强化全队。'
+    }
+  ];
+
+  const ENEMY_DEFS = [
+    { name: '虚空猎犬', cls: 'hound', hp: 1550, atk: 108, spd: 104, color: '#ef4444' },
+    { name: '暗影术士', cls: 'warlock', hp: 1350, atk: 142, spd: 116, color: '#a855f7' },
+    { name: '铁甲巨像', cls: 'colossus', hp: 2350, atk: 104, spd: 90, color: '#f97316' }
+  ];
+
+  const state = {
+    phase: 'select',
+    heroes: [], enemies: [],
+    turnOrder: [], currentActor: null,
+    sp: 3, maxSp: 5,
+    busy: false, waitingAction: false,
+    selectedTarget: null,
+    selectedHeroes: ['knight', 'archer', 'mage', 'healer'],
+    pendingAction: null,
+    projectiles: [], effects: [], floatTexts: [], particles: [],
+    shake: 0, time: 0, banner: '', bannerTimer: 0
+  };
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  function showBanner(text, sec = 1.5) {
+    state.banner = text;
+    state.bannerTimer = sec;
+    const el = document.getElementById('turn-banner');
+    el.textContent = text;
+    el.classList.add('show');
+  }
+
+  function addWorldFloat(wx, wy, wz, text, color = '#fff', size = 18) {
+    state.floatTexts.push({ wx, wy, wz, text, color, size, life: 1.15, maxLife: 1.15 });
+  }
+
+  function addParticlesScreen(x, y, color, count = 12, speed = 180) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = speed * (0.35 + Math.random() * 0.85);
+      state.particles.push({
+        x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40,
+        color, size: 2 + Math.random() * 3, life: 0.45, maxLife: 0.45
+      });
+    }
+  }
+
+  function getAV(e) { return Math.max(1, Math.floor(10000 / (e.spd || 100))); }
+
+  // ================= 镜头聚焦 =================
+  function applyCameraTarget(basePos, baseLook) {
+    cam.pos = {
+      x: basePos.x + cam.orbitX,
+      y: basePos.y + cam.orbitY,
+      z: basePos.z
+    };
+    cam.look = {
+      x: baseLook.x + cam.orbitX * 0.65,
+      y: baseLook.y + cam.orbitY * 0.25,
+      z: baseLook.z
+    };
+  }
+
+  function focusCameraOnHero(hero) {
+    cam.orbitX = 0;
+    cam.orbitY = 0;
+    applyCameraTarget(
+      { x: hero.x * 0.42, y: 165, z: -365 },
+      { x: hero.x * 0.20, y: 48, z: 140 }
+    );
+  }
+
+  function focusCameraOnEnemy(enemy) {
+    cam.orbitX = 0;
+    cam.orbitY = 0;
+    applyCameraTarget(
+      { x: enemy.x * 0.38, y: 162, z: -345 },
+      { x: enemy.x * 0.24, y: 48, z: 200 }
+    );
+  }
+
+  function resetCameraOrbit() {
+    cam.orbitX = 0;
+    cam.orbitY = 0;
+    if (state.currentActor) {
+      if (state.currentActor.team === 'hero') focusCameraOnHero(state.currentActor);
+      else focusCameraOnEnemy(state.currentActor);
+    }
+  }
+
+  // ================= 选人与开局 =================
+  function renderPickGrid() {
+    const grid = document.getElementById('pick-grid');
+    grid.innerHTML = '';
+    HERO_POOL.forEach(hero => {
+      const card = document.createElement('div');
+      const selected = state.selectedHeroes.includes(hero.id);
+      card.className = 'pick-card' + (selected ? ' selected' : '');
+      card.innerHTML = `<h4 style="color:${hero.color}">${hero.name} · ${hero.role}</h4><p>${hero.desc}</p>`;
+      card.addEventListener('click', () => {
+        const idx = state.selectedHeroes.indexOf(hero.id);
+        if (idx >= 0) state.selectedHeroes.splice(idx, 1);
+        else if (state.selectedHeroes.length < 4) state.selectedHeroes.push(hero.id);
+        renderPickGrid();
+      });
+      grid.appendChild(card);
+    });
+    document.getElementById('ov-btn').disabled = state.selectedHeroes.length !== 4;
+  }
+
+  function startBattle() {
+    const chosen = state.selectedHeroes
+      .map(id => HERO_POOL.find(h => h.id === id))
+      .filter(Boolean);
+    if (chosen.length !== 4) return;
+
+    state.phase = 'battle';
+    state.sp = 3;
+    state.busy = false;
+    state.waitingAction = false;
+    state.pendingAction = null;
+    state.projectiles = []; state.effects = []; state.floatTexts = []; state.particles = [];
+    state.currentActor = null;
+
+    const heroX = [-195, -65, 65, 195];
+    state.heroes = chosen.map((tpl, i) => ({
+      id: 'hero-' + i,
+      name: tpl.name, cls: tpl.cls, role: tpl.role, team: 'hero',
+      hp: tpl.hp, maxHp: tpl.hp,
+      atk: tpl.atk, baseAtk: tpl.atk, spd: tpl.spd,
+      energy: 40, energyMax: tpl.energyMax,
+      shield: 0, atkBuff: 0, buffTurns: 0,
+      skill: tpl.skill, skillType: tpl.skillType,
+      skillMul: tpl.skillMul || 1.6,
+      shieldAmt: tpl.shieldAmt || 350,
+      healMul: tpl.healMul || 1.8,
+      buffAmt: tpl.buffAmt || 0.3,
+      color: tpl.color, alive: true,
+      av: getAV(tpl),
+      x: heroX[i], y: 0, z: -40,
+      animX: 0, animZ: 0,
+      hitFlash: 0, screenX: 0, screenY: 0
+    }));
+
+    const enemyX = [-165, 0, 165];
+    state.enemies = ENEMY_DEFS.map((def, i) => ({
+      id: 'enemy-' + i,
+      name: def.name, cls: def.cls, role: '敌方', team: 'enemy',
+      hp: def.hp, maxHp: def.hp, atk: def.atk, spd: def.spd,
+      energy: 0, energyMax: 100,
+      alive: true, av: getAV(def),
+      x: enemyX[i], y: 0, z: 230,
+      animX: 0, animZ: 0,
+      color: def.color, hitFlash: 0,
+      screenX: 0, screenY: 0
+    }));
+
+    state.selectedTarget = state.enemies[1] || state.enemies[0];
+    state.turnOrder = [...state.heroes, ...state.enemies].sort((a, b) => a.av - b.av);
+
+    document.getElementById('overlay').classList.add('hidden');
+    updateCharRow(); updateSPDisplay(); renderActionBar(); updateActionPanel();
+
+    focusCameraOnHero(state.heroes[0]);
+    cam.curPos = { ...cam.pos };
+    cam.curLook = { ...cam.look };
+    updateCameraBasis();
+
+    showBanner('战斗开始！双方拉开阵型，拖动空白处可调整视角', 1.9);
+    setTimeout(() => startNextTurn(), 650);
+  }
+
+  // ================= 回合与行动值 =================
+  function advanceToNextActor() {
+    if (state.phase !== 'battle') return null;
+    const aliveAll = state.turnOrder.filter(e => e.alive);
+    if (!aliveAll.length) return null;
+    const minAv = Math.min(...aliveAll.map(e => e.av));
+    if (minAv > 0) aliveAll.forEach(e => { e.av -= minAv; });
+    aliveAll.sort((a, b) => a.av - b.av || b.spd - a.spd);
+    return aliveAll[0];
+  }
+
+  function startNextTurn() {
+    if (state.phase !== 'battle' || state.busy) return;
+    if (checkBattleEnd()) return;
+
+    const actor = advanceToNextActor();
+    if (!actor) return;
+
+    state.currentActor = actor;
+    actor.av = 0;
+    state.waitingAction = false;
+    state.pendingAction = null;
+    state.selectedTarget = pickDefaultEnemyTarget();
+
+    if (actor.team === 'hero') {
+      focusCameraOnHero(actor);
+      showBanner(`轮到 ${actor.name} 行动`, 1.3);
+      state.waitingAction = true;
+      updateActionPanel();
+    } else {
+      focusCameraOnEnemy(actor);
+      showBanner(`敌方 ${actor.name} 行动`, 1.3);
+      updateActionPanel();
+      setTimeout(() => enemyTakeTurn(actor), 850);
+    }
+
+    renderActionBar(); updateCharRow();
+  }
+
+  function finishActorTurn(actor) {
+    if (actor.alive) {
+      if (actor.buffTurns > 0) {
+        actor.buffTurns--;
+        if (actor.buffTurns <= 0) actor.atkBuff = 0;
+      }
+      actor.av = getAV(actor);
+    }
+    state.turnOrder = state.turnOrder.filter(e => e.alive);
+    state.turnOrder.sort((a, b) => a.av - b.av);
+    renderActionBar(); updateCharRow();
+  }
+
+  function pickDefaultEnemyTarget() {
+    const alive = state.enemies.filter(e => e.alive);
+    if (!alive.length) return null;
+    if (state.selectedTarget && state.selectedTarget.alive) return state.selectedTarget;
+    return alive[0];
+  }
+
+  function getHeroEffectiveAtk(hero) {
+    return Math.round(hero.atk * (1 + (hero.atkBuff || 0)));
+  }
+
+  // ================= 技能目标模式与入口 =================
+  function getSkillTargetMode(actor, type) {
+    if (type === 'basic') return 'enemy';
+    if (type === 'ult') {
+      if (actor.role === '输出') return 'enemy';
+      return 'none';
+    }
+    if (actor.skillType === 'singleDamage') return 'enemy';
+    if (actor.skillType === 'allyShield' || actor.skillType === 'allyHeal') return 'ally';
+    return 'none';
+  }
+
+  function onPlayerSkillButton(type) {
+    if (state.phase !== 'battle' || state.busy) return;
+    const actor = state.currentActor;
+    if (!actor || actor.team !== 'hero' || !actor.alive) return;
+    if (!state.waitingAction) return;
+
+    if (type === 'skill' && state.sp <= 0) {
+      showBanner('战技点不足！先用普攻回复', 1.1);
+      return;
+    }
+    if (type === 'ult' && actor.energy < actor.energyMax) return;
+
+    if (state.pendingAction && state.pendingAction.type === type) {
+      state.pendingAction = null;
+      updateActionPanel();
+      return;
+    }
+
+    const mode = getSkillTargetMode(actor, type);
+    if (mode === 'enemy' || mode === 'ally') {
+      state.pendingAction = { type, targetMode: mode };
+      showBanner(
+        mode === 'enemy' ? '请点击一名敌方目标释放技能' : '请点击一名友方目标（可点画面角色或底部头像）',
+        1.5
+      );
+      updateActionPanel();
+      return;
+    }
+
+    executePlayerAction(type, null);
+  }
+
+  function executePlayerAction(type, target) {
+    const actor = state.currentActor;
+    if (!actor) return;
+
+    state.pendingAction = null;
+    state.waitingAction = false;
+    state.busy = true;
+    updateActionPanel();
+
+    if (type === 'basic') {
+      state.sp = Math.min(state.maxSp, state.sp + 1);
+      actor.energy = Math.min(actor.energyMax, actor.energy + 25);
+    } else if (type === 'skill') {
+      state.sp -= 1;
+      actor.energy = Math.min(actor.energyMax, actor.energy + 35);
+    } else if (type === 'ult') {
+      actor.energy = 0;
+    }
+
+    updateSPDisplay(); updateCharRow();
+
+    performHeroSkill(actor, type, target, () => {
+      state.busy = false;
+      finishActorTurn(actor);
+      updateCharRow();
+      setTimeout(() => {
+        if (state.phase === 'battle') startNextTurn();
+      }, 420);
+    });
+  }
+
+  // ================= 技能演出与结算 =================
+  function performHeroSkill(actor, type, target, onComplete) {
+    const aliveEnemies = state.enemies.filter(e => e.alive);
+    const aliveAllies = state.heroes.filter(h => h.alive);
+
+    const windup = (fn) => {
+      if (actor.cls === 'knight' && target && target.team === 'enemy' && target.alive) {
+        actor.animX = (target.x - actor.x) * 0.45;
+        actor.animZ = (target.z - actor.z) * 0.45;
+      }
+      setTimeout(fn, 200);
+    };
+
+    if (type === 'basic') {
+      windup(() => {
+        const t = (target && target.alive) ? target : aliveEnemies[0];
+        if (t) {
+          launchOrHit(actor, t, getHeroEffectiveAtk(actor) * 1.0, actor.color, () => {
+            resetActorAnim(actor); onComplete();
+          });
+        } else { resetActorAnim(actor); onComplete(); }
+      });
+    } else if (type === 'skill') {
+      windup(() => {
+        if (actor.skillType === 'singleDamage') {
+          const t = (target && target.alive) ? target : aliveEnemies[0];
+          if (t) {
+            launchOrHit(actor, t, getHeroEffectiveAtk(actor) * actor.skillMul, actor.color, () => {
+              resetActorAnim(actor); onComplete();
+            });
+          } else { resetActorAnim(actor); onComplete(); }
+        } else if (actor.skillType === 'aoeDamage') {
+          showBanner(`${actor.name}：${actor.skill}！`, 1.0);
+          aliveEnemies.forEach((e, idx) => {
+            setTimeout(() => dealDamageToEnemy(actor, e, getHeroEffectiveAtk(actor) * actor.skillMul), idx * 100);
+          });
+          addGroundEffect(0, 190, 360, actor.color);
+          setTimeout(() => { resetActorAnim(actor); onComplete(); }, 520);
+        } else if (actor.skillType === 'allyShield') {
+          const t = (target && target.alive && target.team === 'hero') ? target : actor;
+          t.shield += actor.shieldAmt;
+          addWorldFloat(t.x, 105, t.z, `护盾 +${actor.shieldAmt}`, '#93c5fd', 18);
+          addParticlesScreen(t.screenX, t.screenY - 40, '#60a5fa', 16);
+          setTimeout(() => { resetActorAnim(actor); onComplete(); }, 400);
+        } else if (actor.skillType === 'allyHeal') {
+          const t = (target && target.alive && target.team === 'hero') ? target : actor;
+          const amt = Math.round(getHeroEffectiveAtk(actor) * actor.healMul);
+          healHero(t, amt);
+          setTimeout(() => { resetActorAnim(actor); onComplete(); }, 400);
+        } else if (actor.skillType === 'aoeBuff') {
+          aliveAllies.forEach(h => {
+            h.atkBuff = Math.min(1.2, (h.atkBuff || 0) + actor.buffAmt);
+            h.buffTurns = 3;
+            addWorldFloat(h.x, 105, h.z, `攻+${Math.round(actor.buffAmt * 100)}%`, '#f9a8d4', 16);
+            addParticlesScreen(h.screenX, h.screenY - 40, '#f472b6', 10);
+          });
+          showBanner('全队攻击力提升！', 1.0);
+          setTimeout(() => { resetActorAnim(actor); onComplete(); }, 440);
+        } else { resetActorAnim(actor); onComplete(); }
+      });
+    } else if (type === 'ult') {
+      windup(() => {
+        showBanner(`${actor.name} 终结技 · ${actor.skill}！`, 1.2);
+        state.shake = 9;
+        if (actor.role === '输出') {
+          const t = (target && target.alive) ? target : aliveEnemies[0];
+          if (t) dealDamageToEnemy(actor, t, getHeroEffectiveAtk(actor) * 3.15, true);
+        } else if (actor.role === '群攻') {
+          aliveEnemies.forEach((e, idx) => {
+            setTimeout(() => dealDamageToEnemy(actor, e, getHeroEffectiveAtk(actor) * 2.15, true), idx * 100);
+          });
+          addGroundEffect(0, 190, 380, actor.color);
+        } else if (actor.role === '治疗') {
+          aliveAllies.forEach(h => healHero(h, Math.round(getHeroEffectiveAtk(actor) * 1.95)));
+          showBanner('圣光普照，全队恢复生命！', 1.1);
+        } else if (actor.role === '坦克') {
+          aliveAllies.forEach(h => {
+            h.shield += 300;
+            addWorldFloat(h.x, 105, h.z, '护盾 +300', '#93c5fd', 16);
+          });
+          showBanner('星穹壁垒，全队获得护盾！', 1.1);
+        } else if (actor.role === '增益') {
+          aliveAllies.forEach(h => {
+            h.atkBuff = Math.min(1.5, (h.atkBuff || 0) + 0.55);
+            h.buffTurns = 3;
+            addWorldFloat(h.x, 105, h.z, '攻+55%', '#f9a8d4', 17);
+          });
+          showBanner('终幕战歌，全队攻击大幅提升！', 1.1);
+        }
+        setTimeout(() => { resetActorAnim(actor); onComplete(); }, 620);
+      });
+    }
+  }
+
+  function resetActorAnim(actor) { actor.animX = 0; actor.animZ = 0; }
+
+  function launchOrHit(actor, target, amount, color, done) {
+    if (actor.cls === 'knight') {
+      setTimeout(() => { dealDamageToEnemy(actor, target, amount); done(); }, 150);
+    } else {
+      state.projectiles.push({
+        x: actor.x, y: 45, z: actor.z,
+        toEntity: target, speed: 760, color, source: actor, damage: amount,
+        onHit: () => { dealDamageToEnemy(actor, target, amount); done(); }
+      });
+    }
+  }
+
+  function dealDamageToEnemy(source, target, amount, isBig = false) {
+    if (!target || !target.alive) return;
+    const dmg = Math.max(1, Math.round(amount));
+    target.hp = Math.max(0, target.hp - dmg);
+    target.hitFlash = 0.28;
+    state.shake = Math.max(state.shake, isBig ? 9 : 4);
+    addWorldFloat(target.x, 95, target.z, `-${dmg}`, isBig ? '#ffd166' : '#ff6b6b', isBig ? 22 : 17);
+    addParticlesScreen(target.screenX, target.screenY - 35, target.color || '#ff6b6b', isBig ? 18 : 10);
+    if (target.hp <= 0) {
+      target.alive = false;
+      showBanner(`${target.name} 被击败！`, 1.2);
+    }
+    checkBattleEnd();
+  }
+
+  function healHero(target, amount) {
+    if (!target || !target.alive) return;
+    const heal = Math.round(amount);
+    target.hp = Math.min(target.maxHp, target.hp + heal);
+    addWorldFloat(target.x, 105, target.z, `+${heal}`, '#4ade80', 18);
+    addParticlesScreen(target.screenX, target.screenY - 35, '#4ade80', 12);
+  }
+
+  function addGroundEffect(x, z, radius, color) {
+    state.effects.push({ x, z, radius, color, r: 24, life: 0.5, maxLife: 0.5 });
+  }
+
+  // ================= 敌方回合 =================
+  function enemyTakeTurn(enemy) {
+    if (state.phase !== 'battle' || !enemy.alive || state.busy) return;
+    if (checkBattleEnd()) return;
+
+    state.busy = true;
+    state.waitingAction = false;
+
+    const aliveHeroes = state.heroes.filter(h => h.alive);
+    if (!aliveHeroes.length) { state.busy = false; return; }
+
+    const target = [...aliveHeroes].sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+    focusCameraOnEnemy(enemy);
+
+    setTimeout(() => {
+      enemy.animX = (target.x - enemy.x) * 0.4;
+      enemy.animZ = (target.z - enemy.z) * 0.4;
+      setTimeout(() => {
+        const baseDmg = enemy.atk * (0.92 + Math.random() * 0.25);
+        if (target.shield > 0) {
+          const absorbed = Math.min(target.shield, Math.round(baseDmg));
+          target.shield -= absorbed;
+          const remain = Math.round(baseDmg - absorbed);
+          addWorldFloat(target.x, 105, target.z, `盾-${absorbed}`, '#93c5fd', 15);
+          if (remain > 0) {
+            target.hp = Math.max(0, target.hp - remain);
+            addWorldFloat(target.x, 125, target.z, `-${remain}`, '#ff6b6b', 17);
+          }
+        } else {
+          const dmg = Math.round(baseDmg);
+          target.hp = Math.max(0, target.hp - dmg);
+          addWorldFloat(target.x, 100, target.z, `-${dmg}`, '#ff6b6b', 18);
+        }
+        target.hitFlash = 0.3;
+        state.shake = 7;
+        addParticlesScreen(target.screenX, target.screenY - 35, '#ff6b6b', 10);
+
+        if (target.hp <= 0) {
+          target.alive = false;
+          showBanner(`我方 ${target.name} 倒下了`, 1.2);
+        }
+
+        enemy.animX = 0; enemy.animZ = 0;
+        state.busy = false;
+        finishActorTurn(enemy);
+        updateCharRow(); updateActionPanel();
+
+        setTimeout(() => { if (state.phase === 'battle') startNextTurn(); }, 480);
+      }, 200);
+    }, 320);
+  }
+
+  function checkBattleEnd() {
+    const heroAlive = state.heroes.some(h => h.alive);
+    const enemyAlive = state.enemies.some(e => e.alive);
+    if (heroAlive && enemyAlive) return false;
+    if (state.phase === 'ended') return true;
+
+    state.phase = 'ended';
+    state.waitingAction = false;
+    state.busy = false;
+    state.pendingAction = null;
+
+    setTimeout(() => {
+      const overlay = document.getElementById('overlay');
+      overlay.classList.remove('hidden');
+      document.getElementById('ov-title').textContent = heroAlive ? '战斗胜利' : '战斗失败';
+      document.getElementById('ov-sub').textContent = heroAlive ? '敌方全灭，星轨归于平静。' : '队伍被击败，重新调整阵容再战。';
+      document.getElementById('ov-btn').textContent = '重新选择队伍';
+      renderPickGrid();
+    }, 1400);
+    return true;
+  }
+
+  // ================= UI 更新 =================
+  function renderActionBar() {
+    const bar = document.getElementById('action-bar');
+    bar.innerHTML = '';
+    const list = [...state.turnOrder].filter(e => e.alive).sort((a, b) => a.av - b.av);
+    list.slice(0, 9).forEach(e => {
+      const chip = document.createElement('div');
+      const isCur = e === state.currentActor;
+      chip.className = 'act-chip' + (e.team === 'enemy' ? ' enemy' : '') + (isCur ? ' current' : '');
+      const shortName = e.name.length > 3 ? e.name.slice(0, 3) : e.name;
+      const badge = (e.team === 'hero' && e.energy >= e.energyMax) ? '<span class="badge">大招</span>' : '';
+      chip.innerHTML = `${shortName} ${badge}<span class="av">${Math.round(e.av)}</span>`;
+      bar.appendChild(chip);
+    });
+  }
+
+  function updateSPDisplay() {
+    const dots = document.getElementById('sp-dots');
+    dots.innerHTML = '';
+    for (let i = 0; i < state.maxSp; i++) {
+      const d = document.createElement('div');
+      d.className = 'sp-dot' + (i < state.sp ? ' on' : '');
+      dots.appendChild(d);
+    }
+  }
+
+  function updateCharRow() {
+    const row = document.getElementById('char-row');
+    row.innerHTML = '';
+    state.heroes.forEach(h => {
+      const card = document.createElement('div');
+      const isTargetable = state.pendingAction && state.pendingAction.targetMode === 'ally' && h.alive;
+      card.className = 'char-card'
+        + (h === state.currentActor && h.alive ? ' active' : '')
+        + (isTargetable ? ' targetable' : '')
+        + (h.alive ? '' : ' dead');
+      const hpPct = clamp(h.hp / h.maxHp, 0, 1) * 100;
+      const enPct = clamp(h.energy / h.energyMax, 0, 1) * 100;
+
+      let statusHtml = '';
+      if (h.shield > 0) statusHtml += `<span class="st-tag st-shield">盾${h.shield}</span>`;
+      if ((h.atkBuff || 0) > 0.01) statusHtml += `<span class="st-tag st-buff">攻+${Math.round(h.atkBuff * 100)}%${h.buffTurns ? '·' + h.buffTurns + 'T' : ''}</span>`;
+
+      card.innerHTML = `
+        <div class="char-top">
+          <span class="char-name" style="color:${h.color}">${h.name}</span>
+          <span class="char-role">${h.role}</span>
+        </div>
+        <div class="bar hp"><div style="width:${hpPct}%"></div></div>
+        <div class="bar en"><div style="width:${enPct}%"></div></div>
+        <div class="status-row">${statusHtml}</div>
+      `;
+
+      card.addEventListener('click', () => {
+        if (!h.alive) return;
+        if (state.pendingAction && state.pendingAction.targetMode === 'ally' && state.waitingAction) {
+          executePlayerAction(state.pendingAction.type, h);
+          return;
+        }
+        if (h === state.currentActor) focusCameraOnHero(h);
+      });
+      row.appendChild(card);
+    });
+  }
+
+  function updateActionPanel() {
+    const hint = document.getElementById('hint-text');
+    const group = document.getElementById('btn-group');
+    group.innerHTML = '';
+
+    if (state.phase !== 'battle') {
+      hint.textContent = '等待战斗开始...';
+      return;
+    }
+
+    const actor = state.currentActor;
+    if (!actor) { hint.textContent = '准备行动...'; return; }
+
+    if (actor.team === 'enemy') {
+      hint.innerHTML = `敌方 <b style="color:#ff9b9b">${actor.name}</b> 行动中...<br>可拖动空白处平移视角`;
+      return;
+    }
+
+    if (state.pendingAction) {
+      if (state.pendingAction.targetMode === 'enemy') {
+        hint.innerHTML = `请点击一名<b style="color:#ff9b9b">敌方目标</b><br>再次点击技能可取消`;
+      } else {
+        hint.innerHTML = `请点击一名<b style="color:#86efac">友方目标</b><br>点画面角色或下方头像`;
+      }
+    } else {
+      hint.innerHTML = `当前：<b style="color:#ffd166">${actor.name}</b><br>拖动空白处可调整视角`;
+    }
+
+    const btnDisabled = state.busy || !state.waitingAction;
+
+    const basicBtn = document.createElement('button');
+    basicBtn.className = 'skill-btn'
+      + (btnDisabled ? ' disabled' : '')
+      + (state.pendingAction && state.pendingAction.type === 'basic' ? ' selected' : '');
+    basicBtn.innerHTML = `普攻<span class="sub">+1 战技点</span>`;
+    basicBtn.addEventListener('click', () => onPlayerSkillButton('basic'));
+    group.appendChild(basicBtn);
+
+    const skillBtn = document.createElement('button');
+    skillBtn.className = 'skill-btn'
+      + (btnDisabled || state.sp <= 0 ? ' disabled' : '')
+      + (state.pendingAction && state.pendingAction.type === 'skill' ? ' selected' : '');
+    skillBtn.innerHTML = `战技<span class="sub">${actor.skill}</span>`;
+    skillBtn.addEventListener('click', () => onPlayerSkillButton('skill'));
+    group.appendChild(skillBtn);
+
+    const isUltReady = actor.energy >= actor.energyMax;
+    const ultBtn = document.createElement('button');
+    ultBtn.className = 'skill-btn ult-btn'
+      + (btnDisabled || !isUltReady ? ' disabled' : '')
+      + (state.pendingAction && state.pendingAction.type === 'ult' ? ' selected' : '');
+    ultBtn.innerHTML = `终结技<span class="sub">${isUltReady ? '能量已满' : '能量未满'}</span>`;
+    ultBtn.addEventListener('click', () => onPlayerSkillButton('ult'));
+    group.appendChild(ultBtn);
+  }
+
+  // ================= 画布交互：点选目标 + 拖动视角 =================
+  let dragState = null;
+
+  function canvasPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+    const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+    return {
+      x: (x - canvas._ox) / canvas._scale,
+      y: (y - canvas._oy) / canvas._scale
+    };
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    if (state.phase !== 'battle') return;
+    const pos = canvasPos(e);
+    dragState = {
+      id: e.pointerId,
+      startX: pos.x, startY: pos.y,
+      lastX: pos.x, lastY: pos.y,
+      moved: false
+    };
+    canvas.setPointerCapture?.(e.pointerId);
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    if (!dragState || dragState.id !== e.pointerId) return;
+    const pos = canvasPos(e);
+    const dx = pos.x - dragState.lastX;
+    const dy = pos.y - dragState.lastY;
+    if (!dragState.moved && Math.hypot(pos.x - dragState.startX, pos.y - dragState.startY) > 10) {
+      dragState.moved = true;
+    }
+    if (dragState.moved) {
+      cam.orbitX = clamp(cam.orbitX - dx * 1.3, -320, 320);
+      cam.orbitY = clamp(cam.orbitY + dy * 0.9, -80, 130);
+      if (state.currentActor) {
+        if (state.currentActor.team === 'hero') {
+          const h = state.currentActor;
+          applyCameraTarget({ x: h.x * 0.42, y: 165, z: -365 }, { x: h.x * 0.20, y: 48, z: 140 });
+        } else {
+          const en = state.currentActor;
+          applyCameraTarget({ x: en.x * 0.38, y: 162, z: -345 }, { x: en.x * 0.24, y: 48, z: 200 });
+        }
+      }
+    }
+    dragState.lastX = pos.x; dragState.lastY = pos.y;
+  });
+
+  function endCanvasPointer(e) {
+    if (!dragState || dragState.id !== e.pointerId) return;
+    const wasDrag = dragState.moved;
+    const pos = canvasPos(e);
+    dragState = null;
+
+    if (wasDrag || state.phase !== 'battle') return;
+    if (!state.waitingAction || state.busy) return;
+
+    const pending = state.pendingAction;
+
+    if (pending && pending.targetMode === 'enemy') {
+      let picked = null;
+      for (const enemy of state.enemies) {
+        if (!enemy.alive) continue;
+        const p = project3D(enemy.x + enemy.animX, 42, enemy.z + enemy.animZ);
+        const hitR = Math.max(58, 82 * p.scale);
+        if (Math.hypot(pos.x - p.x, pos.y - p.y) < hitR) { picked = enemy; break; }
+      }
+      if (picked) {
+        state.selectedTarget = picked;
+        executePlayerAction(pending.type, picked);
+      }
+      return;
+    }
+
+    if (pending && pending.targetMode === 'ally') {
+      let picked = null;
+      for (const hero of state.heroes) {
+        if (!hero.alive) continue;
+        const p = project3D(hero.x + hero.animX, 42, hero.z + hero.animZ);
+        const hitR = Math.max(58, 82 * p.scale);
+        if (Math.hypot(pos.x - p.x, pos.y - p.y) < hitR) { picked = hero; break; }
+      }
+      if (picked) {
+        executePlayerAction(pending.type, picked);
+      }
+      return;
+    }
+
+    // 普通点击切换当前默认敌人目标
+    for (const enemy of state.enemies) {
+      if (!enemy.alive) continue;
+      const p = project3D(enemy.x + enemy.animX, 42, enemy.z + enemy.animZ);
+      const hitR = Math.max(58, 82 * p.scale);
+      if (Math.hypot(pos.x - p.x, pos.y - p.y) < hitR) {
+        state.selectedTarget = enemy;
+        updateActionPanel();
+        break;
+      }
+    }
+  }
+
+  canvas.addEventListener('pointerup', endCanvasPointer);
+  canvas.addEventListener('pointercancel', () => { dragState = null; });
+
+  // ================= 主循环 =================
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.033, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  function update(dt) {
+    state.time += dt;
+    updateCamera(dt);
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
+
+    if (state.bannerTimer > 0) {
+      state.bannerTimer -= dt;
+      if (state.bannerTimer <= 0) document.getElementById('turn-banner').classList.remove('show');
+    }
+
+    state.heroes.forEach(h => { h.hitFlash = Math.max(0, h.hitFlash - dt * 2.5); });
+    state.enemies.forEach(e => { e.hitFlash = Math.max(0, e.hitFlash - dt * 2.5); });
+
+    for (const pr of state.projectiles) {
+      const target = pr.toEntity;
+      if (!target || !target.alive) { pr.dead = true; continue; }
+      const tx = target.x + target.animX;
+      const ty = 45;
+      const tz = target.z + target.animZ;
+      const dx = tx - pr.x, dy = ty - pr.y, dz = tz - pr.z;
+      const dist = Math.hypot(dx, dy, dz);
+      const step = pr.speed * dt;
+      if (dist <= step || dist < 18) {
+        pr.x = tx; pr.y = ty; pr.z = tz;
+        pr.dead = true;
+        addParticlesScreen(target.screenX, target.screenY - 35, pr.color, 12, 160);
+        if (pr.onHit) pr.onHit();
+      } else {
+        pr.x += dx / dist * step;
+        pr.y += dy / dist * step;
+        pr.z += dz / dist * step;
+      }
+    }
+    state.projectiles = state.projectiles.filter(p => !p.dead);
+
+    for (const fx of state.effects) {
+      fx.life -= dt;
+      fx.r += (fx.radius - fx.r) * Math.min(1, dt * 8);
+    }
+    state.effects = state.effects.filter(f => f.life > 0);
+
+    for (const p of state.particles) {
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 170 * dt; p.life -= dt;
+    }
+    state.particles = state.particles.filter(p => p.life > 0);
+
+    for (const ft of state.floatTexts) {
+      ft.wy += 42 * dt;
+      ft.life -= dt;
+    }
+    state.floatTexts = state.floatTexts.filter(ft => ft.life > 0);
+  }
+
+  // ================= 渲染 =================
+  function render() {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.save();
+    const sx = (Math.random() - 0.5) * state.shake;
+    const sy = (Math.random() - 0.5) * state.shake;
+    ctx.translate(canvas._ox + sx, canvas._oy + sy);
+    ctx.scale(canvas._scale, canvas._scale);
+
+    drawBackdrop();
+    drawGround();
+    drawGroundEffects();
+
+    const drawList = [];
+    state.heroes.forEach(h => { if (h.alive) drawList.push({ e: h, team: 'hero' }); });
+    state.enemies.forEach(e => { if (e.alive) drawList.push({ e, team: 'enemy' }); });
+    drawList.forEach(item => {
+      const e = item.e;
+      const dx = e.x - cam.curPos.x, dy = 30 - cam.curPos.y, dz = e.z - cam.curPos.z;
+      item.depth = dx * cam.forward.x + dy * cam.forward.y + dz * cam.forward.z;
+    });
+    drawList.sort((a, b) => b.depth - a.depth);
+
+    drawList.forEach(item => drawEntityShadow(item.e, item.team));
+    drawList.forEach(item => {
+      const e = item.e;
+      const px = e.x + e.animX;
+      const pz = e.z + e.animZ;
+      const p = project3D(px, 0, pz);
+      e.screenX = p.x; e.screenY = p.y;
+      if (item.team === 'hero') drawHeroBody(e, p);
+      else drawEnemyBody(e, p);
+    });
+
+    drawProjectiles();
+    drawParticles();
+    drawWorldFloatTexts();
+
+    ctx.restore();
+  }
+
+  function drawBackdrop() {
+    const g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+    g.addColorStop(0, '#060b16');
+    g.addColorStop(0.45, '#0f1b33');
+    g.addColorStop(0.78, '#1a233b');
+    g.addColorStop(1, '#090d16');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+
+    const rg = ctx.createRadialGradient(500, 210, 20, 500, 210, 440);
+    rg.addColorStop(0, 'rgba(95, 150, 255, 0.20)');
+    rg.addColorStop(0.5, 'rgba(160, 90, 255, 0.08)');
+    rg.addColorStop(1, 'transparent');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+
+  function drawGround() {
+    ctx.save();
+    const corners = [
+      { x: -440, z: -180 }, { x: 440, z: -180 },
+      { x: 440, z: 400 }, { x: -440, z: 400 }
+    ];
+    const projC = corners.map(c => project3D(c.x, 0, c.z));
+    ctx.fillStyle = 'rgba(14, 24, 42, 0.86)';
+    ctx.beginPath();
+    ctx.moveTo(projC[0].x, projC[0].y);
+    for (let i = 1; i < 4; i++) ctx.lineTo(projC[i].x, projC[i].y);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(100, 170, 255, 0.15)';
+    ctx.lineWidth = 1.2;
+    for (let x = -400; x <= 400; x += 100) {
+      const a = project3D(x, 0, -170);
+      const b = project3D(x, 0, 390);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+    for (let z = -150; z <= 390; z += 90) {
+      const a = project3D(-400, 0, z);
+      const b = project3D(400, 0, z);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+
+    let a = project3D(-360, 0, -40), b = project3D(360, 0, -40);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+
+    a = project3D(-360, 0, 230); b = project3D(360, 0, 230);
+    ctx.strokeStyle = 'rgba(239, 68, 68, 0.25)';
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawEntityShadow(e, team) {
+    const p = project3D(e.x + e.animX, 0, e.z + e.animZ);
+    if (p.depth < 20) return;
+    const r = (team === 'hero' ? 24 : 28) * p.scale;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y + 2, r * 1.2, r * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const isEnemyTargetMode = state.pendingAction && state.pendingAction.targetMode === 'enemy' && team === 'enemy';
+    const isAllyTargetMode = state.pendingAction && state.pendingAction.targetMode === 'ally' && team === 'hero';
+
+    if (e === state.currentActor) {
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 3 * p.scale;
+      ctx.shadowColor = '#ffd166';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 2, r * 1.45, r * 0.52, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (isEnemyTargetMode) {
+      ctx.strokeStyle = '#ffb347';
+      ctx.lineWidth = 2.5 * p.scale;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 2, r * 1.45, r * 0.52, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (isAllyTargetMode) {
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 2.5 * p.scale;
+      ctx.shadowColor = '#4ade80';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 2, r * 1.45, r * 0.52, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (e === state.selectedTarget && team === 'enemy') {
+      ctx.strokeStyle = '#ff6b6b';
+      ctx.lineWidth = 2 * p.scale;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 2, r * 1.38, r * 0.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+  }
+
+  function rr(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.lineTo(x + w - r, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r);
+    c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - r);
+    c.lineTo(x, y + r);
+    c.quadraticCurveTo(x, y, x + r, y);
+    c.closePath();
+  }
+
+  function drawHeroBody(h, p) {
+    if (p.depth < 25) return;
+    const s = p.scale * 0.62;
+    const bob = Math.sin(state.time * 3 + h.x * 0.01) * 2 * s;
+    const x = p.x, y = p.y + bob;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+
+    if (h.shield > 0) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(96, 165, 250, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.shadowColor = '#60a5fa';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.ellipse(0, -38, 30, 42, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (h.hitFlash > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = h.hitFlash * 2;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(0, -40, 24, 38, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    if (h.cls === 'knight') {
+      ctx.fillStyle = '#1e3a5f';
+      ctx.beginPath();
+      ctx.moveTo(-12, -54); ctx.lineTo(16, -54); ctx.lineTo(22, -6); ctx.lineTo(-18, -6);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = h.color;
+      rr(ctx, -14, -56, 28, 38, 8); ctx.fill();
+      ctx.fillStyle = '#dbeafe';
+      ctx.beginPath(); ctx.arc(0, -66, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1e293b'; ctx.fillRect(-8, -68, 16, 4);
+      ctx.fillStyle = '#93c5fd';
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-24, -48); ctx.lineTo(-10, -52); ctx.lineTo(-10, -24); ctx.lineTo(-17, -16); ctx.lineTo(-24, -24);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(18, -34); ctx.lineTo(34, -68); ctx.stroke();
+      ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(14, -42); ctx.lineTo(24, -38); ctx.stroke();
+    } else if (h.cls === 'archer') {
+      ctx.fillStyle = '#065f46';
+      ctx.beginPath();
+      ctx.moveTo(-10, -52); ctx.lineTo(14, -52); ctx.lineTo(20, -4); ctx.lineTo(-14, -4);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = h.color;
+      rr(ctx, -10, -54, 20, 34, 6); ctx.fill();
+      ctx.fillStyle = '#d1fae5';
+      ctx.beginPath(); ctx.arc(0, -62, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(18, -36, 24, -1.2, 1.2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(26, -58); ctx.lineTo(26, -14); ctx.stroke();
+    } else if (h.cls === 'mage') {
+      ctx.fillStyle = '#4c1d95';
+      ctx.beginPath();
+      ctx.moveTo(-16, -8); ctx.lineTo(16, -8); ctx.lineTo(10, -54); ctx.lineTo(0, -74); ctx.lineTo(-10, -54);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = h.color; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.fillStyle = '#f5d0fe';
+      ctx.beginPath(); ctx.arc(0, -60, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#e9d5ff'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(20, -8); ctx.lineTo(22, -68); ctx.stroke();
+      ctx.fillStyle = '#e879f9';
+      ctx.shadowColor = '#e879f9'; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.arc(22, -74, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+    } else if (h.cls === 'healer') {
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath();
+      ctx.moveTo(-15, -6); ctx.lineTo(15, -6); ctx.lineTo(10, -56); ctx.lineTo(-10, -56);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = h.color; ctx.fillRect(-6, -52, 12, 38);
+      ctx.fillStyle = '#fef3c7';
+      ctx.beginPath(); ctx.arc(0, -62, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 2.5;
+      ctx.shadowColor = '#fde68a'; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.ellipse(0, -78, 15, 5, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#fef9c3'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(18, -8); ctx.lineTo(20, -62); ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(20, -68, 6, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = '#831843';
+      ctx.beginPath();
+      ctx.moveTo(-10, -52); ctx.lineTo(14, -52); ctx.lineTo(22, -4); ctx.lineTo(-16, -4);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = h.color;
+      rr(ctx, -10, -54, 20, 32, 6); ctx.fill();
+      ctx.fillStyle = '#fce7f3';
+      ctx.beginPath(); ctx.arc(0, -62, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fbcfe8'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(18, -6); ctx.lineTo(20, -66); ctx.stroke();
+      ctx.fillStyle = '#f472b6';
+      ctx.beginPath(); ctx.moveTo(20, -66); ctx.lineTo(38, -56); ctx.lineTo(20, -46);
+      ctx.closePath(); ctx.fill();
+    }
+
+    ctx.restore();
+    drawUnitHUD(p, h, true);
+  }
+
+  function drawEnemyBody(e, p) {
+    if (p.depth < 25) return;
+    const s = p.scale * 0.78;
+    const bob = Math.sin(state.time * 2.4 + e.x * 0.02) * 2.5 * s;
+    const x = p.x, y = p.y + bob;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+
+    if (e.hitFlash > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = e.hitFlash * 2.2;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(0, -36, 26, 38, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    if (e.cls === 'hound') {
+      ctx.fillStyle = '#3f0d0d';
+      ctx.strokeStyle = e.color;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(0, -26, 24, 14, -0.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-16, -16); ctx.lineTo(-22, 0);
+      ctx.moveTo(-6, -14); ctx.lineTo(-8, 0);
+      ctx.moveTo(8, -14); ctx.lineTo(10, 0);
+      ctx.moveTo(18, -16); ctx.lineTo(24, 0);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-22, -34); ctx.lineTo(-38, -26); ctx.lineTo(-24, -20);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-8, -40); ctx.lineTo(-4, -54); ctx.lineTo(2, -40);
+      ctx.moveTo(4, -38); ctx.lineTo(10, -50); ctx.lineTo(14, -34);
+      ctx.stroke();
+      ctx.fillStyle = '#ff2a2a';
+      ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.arc(-30, -28, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+    } else if (e.cls === 'warlock') {
+      ctx.fillStyle = '#2e1065';
+      ctx.beginPath();
+      ctx.moveTo(-18, -8); ctx.lineTo(18, -8); ctx.lineTo(12, -62); ctx.lineTo(0, -82); ctx.lineTo(-12, -62);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = e.color; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.fillStyle = '#e879f9';
+      ctx.shadowColor = '#e879f9'; ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(-5, -58, 2.5, 0, Math.PI * 2);
+      ctx.arc(5, -58, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#c084fc';
+      ctx.beginPath(); ctx.arc(-24, -40, 9, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = '#431407';
+      rr(ctx, -26, -60, 52, 50, 10); ctx.fill();
+      ctx.strokeStyle = e.color; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = e.color;
+      ctx.beginPath();
+      ctx.arc(-26, -48, 12, 0, Math.PI * 2);
+      ctx.arc(26, -48, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fed7aa';
+      rr(ctx, -12, -74, 24, 18, 5); ctx.fill();
+      ctx.fillStyle = '#ff3b3b';
+      ctx.shadowColor = '#ff3b3b'; ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.arc(0, -48, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    ctx.restore();
+    drawUnitHUD(p, e, false);
+  }
+
+  function drawUnitHUD(p, e, isHero) {
+    const scaleFactor = Math.max(0.78, p.scale * 0.72);
+    const w = 58 * scaleFactor;
+    const h = 6 * scaleFactor;
+    const x = p.x - w / 2;
+    const y = p.y - 92 * p.scale * 0.72;
+
+    ctx.fillStyle = 'rgba(0,0,0,0.78)';
+    ctx.fillRect(x, y, w, h);
+    const ratio = clamp(e.hp / e.maxHp, 0, 1);
+    ctx.fillStyle = isHero ? '#22c55e' : '#ef4444';
+    ctx.fillRect(x, y, w * ratio, h);
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x, y, w, h);
+
+    let tagY = y + h + 3;
+    ctx.font = `bold ${Math.max(8, 9 * scaleFactor)}px sans-serif`;
+    ctx.textAlign = 'left';
+
+    if (e.shield > 0) {
+      const txt = `盾${Math.round(e.shield)}`;
+      const tw = ctx.measureText(txt).width + 8;
+      ctx.fillStyle = 'rgba(30,58,138,0.85)';
+      rr(ctx, p.x - tw / 2, tagY - 9 * scaleFactor, tw, 12 * scaleFactor, 4); ctx.fill();
+      ctx.strokeStyle = '#60a5fa'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = '#bfdbfe';
+      ctx.fillText(txt, p.x - tw / 2 + 4, tagY);
+      tagY += 13 * scaleFactor;
+    }
+    if ((e.atkBuff || 0) > 0.01) {
+      const txt = `攻+${Math.round(e.atkBuff * 100)}%`;
+      const tw = ctx.measureText(txt).width + 8;
+      ctx.fillStyle = 'rgba(131,24,67,0.85)';
+      rr(ctx, p.x - tw / 2, tagY - 9 * scaleFactor, tw, 12 * scaleFactor, 4); ctx.fill();
+      ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = '#fbcfe8';
+      ctx.fillText(txt, p.x - tw / 2 + 4, tagY);
+      tagY += 13 * scaleFactor;
+    }
+
+    ctx.save();
+    ctx.font = `bold ${Math.max(9, 10 * scaleFactor)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = isHero ? '#dbeafe' : '#fecaca';
+    ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+    ctx.fillText(e.name, p.x, y - 5);
+    ctx.restore();
+
+    if (!isHero && e === state.selectedTarget && e.alive) {
+      ctx.save();
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 2;
+      const r = 30 * scaleFactor;
+      const cx = p.x, cy = p.y - 34 * p.scale * 0.72;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawProjectiles() {
+    for (const pr of state.projectiles) {
+      const p = project3D(pr.x, pr.y, pr.z);
+      if (p.depth < 15) continue;
+      ctx.save();
+      ctx.fillStyle = pr.color;
+      ctx.shadowColor = pr.color; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(3, 6 * p.scale), 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawGroundEffects() {
+    for (const fx of state.effects) {
+      const p = project3D(fx.x, 2, fx.z);
+      if (p.depth < 20) continue;
+      const r = fx.r * p.scale;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.15, fx.life / fx.maxLife);
+      ctx.strokeStyle = fx.color;
+      ctx.lineWidth = 3;
+      ctx.shadowColor = fx.color; ctx.shadowBlur = 14;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r * 0.36, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawParticles() {
+    for (const pt of state.particles) {
+      ctx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawWorldFloatTexts() {
+    for (const ft of state.floatTexts) {
+      const p = project3D(ft.wx, ft.wy, ft.wz);
+      if (p.depth < 15) continue;
+      ctx.save();
+      ctx.globalAlpha = clamp(ft.life / ft.maxLife, 0, 1);
+      ctx.fillStyle = ft.color;
+      ctx.font = `bold ${ft.size * Math.max(0.75, p.scale * 0.72)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.shadowColor = '#000'; ctx.shadowBlur = 6;
+      ctx.fillText(ft.text, p.x, p.y);
+      ctx.restore();
+    }
+  }
+
+  // ================= 按钮绑定 =================
+  document.getElementById('cam-reset-btn').addEventListener('click', resetCameraOrbit);
+  document.getElementById('ov-btn').addEventListener('click', () => {
+    if (state.phase === 'select' || state.phase === 'ended') {
+      if (state.phase === 'ended') {
+        state.phase = 'select';
+        document.getElementById('ov-title').textContent = '星轨回响';
+        document.getElementById('ov-sub').textContent = '选择 4 名角色组成队伍';
+        document.getElementById('ov-btn').textContent = '进入战斗';
+        renderPickGrid();
+      } else {
+        startBattle();
+      }
+    }
+  });
+
+  resize();
+  renderPickGrid();
+  updateCameraBasis();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
