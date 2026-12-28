@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YunliX的游戏总站</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%;
+    min-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background: #090d14;
+    color: #e8eef8;
+    font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  }
+
+  /* 背景光效 */
+  body::before {
+    content: "";
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(circle at 15% 12%, rgba(56, 189, 248, 0.14), transparent 34%),
+      radial-gradient(circle at 85% 18%, rgba(168, 85, 247, 0.13), transparent 36%),
+      radial-gradient(circle at 50% 95%, rgba(245, 158, 11, 0.10), transparent 42%),
+      linear-gradient(180deg, #0b111c 0%, #070a10 100%);
+  }
+
+  #page {
+    position: relative; z-index: 1;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 20px 18px 70px;
+  }
+
+  /* 顶部栏 */
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 12px; margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .brand-logo {
+    width: 44px; height: 44px; border-radius: 13px;
+    display: grid; place-items: center;
+    font-size: 22px;
+    background: linear-gradient(135deg, #ffb347, #ff6b6b 55%, #7c3aed);
+    box-shadow: 0 6px 20px rgba(255, 140, 70, 0.32);
+  }
+  .brand-text h1 {
+    font-size: 24px; letter-spacing: 1.5px; font-weight: 900;
+    background: linear-gradient(90deg, #ffd166, #ff9b6b, #7dd3fc);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .brand-text p {
+    font-size: 12px; color: #8ea2bb; margin-top: 2px;
+  }
+  .top-status {
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  }
+  .status-chip {
+    font-size: 11px; font-weight: 700; color: #9bc4e8;
+    background: rgba(20, 32, 52, 0.85);
+    border: 1px solid rgba(110, 170, 255, 0.26);
+    padding: 5px 11px; border-radius: 999px;
+  }
+  .status-chip b { color: #6ee7b7; }
+
+  /* 视图容器与平滑过渡 */
+  .view-section {
+    transition: opacity 0.42s ease, transform 0.42s ease;
+  }
+  .view-section.hidden-view {
+    display: none;
+  }
+  .view-section.fade-out {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.985);
+    pointer-events: none;
+  }
+  .view-section.fade-in {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+  .view-section.visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+
+  /* 欢迎横幅 */
+  .hero-strip {
+    background: linear-gradient(135deg, rgba(24, 37, 62, 0.92), rgba(14, 20, 32, 0.96));
+    border: 1px solid rgba(120, 180, 255, 0.22);
+    border-radius: 16px;
+    padding: 18px 20px;
+    margin-bottom: 20px;
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 16px; flex-wrap: wrap;
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.35);
+  }
+  .hero-strip h2 { font-size: 18px; color: #f4f8ff; margin-bottom: 5px; }
+  .hero-strip p { font-size: 12px; color: #94a9c4; line-height: 1.5; }
+  .hero-badge {
+    padding: 8px 14px; border-radius: 10px;
+    background: rgba(255, 209, 102, 0.12);
+    border: 1px solid rgba(255, 209, 102, 0.38);
+    color: #ffd166; font-size: 12px; font-weight: 800; white-space: nowrap;
+  }
+
+  /* 板块总览网格 */
+  .hub-grid {
+    display: grid;
+    grid-template-columns: 1.45fr 1fr;
+    gap: 16px;
+  }
+  .hub-card {
+    position: relative;
+    border-radius: 16px;
+    padding: 20px;
+    background: linear-gradient(155deg, rgba(24, 34, 54, 0.94), rgba(12, 17, 27, 0.98));
+    border: 1px solid rgba(110, 170, 255, 0.24);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+    display: flex; flex-direction: column; gap: 12px;
+    transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    overflow: hidden;
+  }
+  .hub-card.interactive {
+    cursor: pointer;
+  }
+  .hub-card.interactive:hover {
+    transform: translateY(-4px);
+    border-color: #ffd166;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55), 0 0 22px rgba(255, 209, 102, 0.18);
+  }
+  .hub-card.primary-zone {
+    grid-row: span 2;
+    background:
+      radial-gradient(circle at 80% 15%, rgba(255, 180, 70, 0.18), transparent 45%),
+      linear-gradient(155deg, rgba(31, 43, 68, 0.96), rgba(13, 18, 30, 0.99));
+    border-color: rgba(255, 209, 102, 0.42);
+    min-height: 330px;
+  }
+  .hub-card-top {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+  }
+  .hub-icon {
+    width: 54px; height: 54px; border-radius: 14px;
+    display: grid; place-items: center; font-size: 28px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .zone-tag {
+    font-size: 10px; font-weight: 800; padding: 4px 9px; border-radius: 999px;
+  }
+  .tag-live { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.4); }
+  .tag-soon { background: rgba(251, 191, 36, 0.14); color: #fcd34d; border: 1px solid rgba(251, 191, 36, 0.36); }
+  .tag-wip { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.32); }
+
+  .hub-card h3 { font-size: 20px; color: #ffffff; letter-spacing: 0.5px; }
+  .hub-card p { font-size: 13px; color: #9eb0c9; line-height: 1.55; flex: 1; }
+  .hub-meta {
+    display: flex; justify-content: space-between; align-items: center;
+    padding-top: 10px; border-top: 1px dashed rgba(255, 255, 255, 0.10);
+    font-size: 12px; color: #8da2bd;
+  }
+  .enter-arrow {
+    color: #ffd166; font-weight: 800; font-size: 13px;
+  }
+  .preview-chips {
+    display: flex; flex-wrap: wrap; gap: 7px;
+  }
+  .mini-chip {
+    font-size: 11px; padding: 4px 9px; border-radius: 7px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    color: #c7d7ec;
+  }
+
+  /* 游戏分类视图 */
+  .games-header {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 12px; flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .back-hub-btn {
+    padding: 8px 15px; border-radius: 10px;
+    border: 1px solid rgba(255, 209, 102, 0.55);
+    background: rgba(34, 26, 12, 0.85);
+    color: #ffd166; font-size: 13px; font-weight: 800;
+    cursor: pointer;
+  }
+  .cat-nav {
+    display: flex; gap: 8px; flex-wrap: wrap;
+  }
+  .cat-nav-btn {
+    padding: 7px 12px; border-radius: 999px;
+    background: rgba(18, 28, 46, 0.9);
+    border: 1px solid rgba(110, 170, 255, 0.24);
+    color: #bfd3ec; font-size: 12px; font-weight: 700;
+    cursor: pointer;
+  }
+  .cat-nav-btn:hover, .cat-nav-btn.active {
+    border-color: #ffd166; color: #ffd166;
+    background: rgba(50, 38, 14, 0.86);
+  }
+
+  /* 每个分类的大框框 */
+  .category-box {
+    margin-bottom: 22px;
+    padding: 16px;
+    border-radius: 16px;
+    background: linear-gradient(160deg, rgba(20, 30, 48, 0.88), rgba(10, 15, 24, 0.96));
+    border: 1px solid rgba(110, 170, 255, 0.18);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.35);
+    transition: border-color 0.2s;
+  }
+  .category-head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    gap: 10px; flex-wrap: wrap;
+    margin-bottom: 12px;
+    padding-bottom: 9px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .category-title {
+    font-size: 17px; font-weight: 900; color: #f3f7ff;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .category-desc { font-size: 12px; color: #8ea3bd; }
+
+  .game-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .game-card {
+    background: linear-gradient(160deg, #202a3d, #141b28);
+    border: 1px solid #2e3c53;
+    border-radius: 13px;
+    padding: 14px;
+    text-decoration: none;
+    color: inherit;
+    display: flex; flex-direction: column; gap: 8px;
+    min-height: 146px;
+    min-width: 0;
+    position: relative;
+    transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+  .game-card:hover {
+    transform: translateY(-4px);
+    border-color: #ffd166;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5), 0 0 16px rgba(255, 209, 102, 0.16);
+  }
+  .game-card.soon {
+    opacity: 0.58;
+    cursor: not-allowed;
+  }
+  .game-card.soon:hover {
+    transform: none; border-color: #2e3c53; box-shadow: none;
+  }
+  .game-icon { font-size: 28px; line-height: 1; }
+  .game-title {
+    font-size: 15px; font-weight: 800; color: #f5f9ff;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .game-desc {
+    font-size: 11.5px; color: #97abc5; line-height: 1.45; flex: 1;
+  }
+  .game-tag {
+    align-self: flex-start;
+    font-size: 10px; font-weight: 800;
+    padding: 3px 8px; border-radius: 999px;
+    background: rgba(52, 211, 153, 0.14);
+    color: #6ee7b7;
+    border: 1px solid rgba(52, 211, 153, 0.34);
+  }
+  .game-card.soon .game-tag {
+    background: rgba(251, 191, 36, 0.12);
+    color: #fcd34d;
+    border-color: rgba(251, 191, 36, 0.3);
+  }
+
+  footer {
+    margin-top: 30px;
+    text-align: center;
+    color: #62748c;
+    font-size: 12px;
+  }
+
+  /* 响应式 */
+  @media (max-width: 900px) {
+    .hub-grid { grid-template-columns: 1fr; }
+    .hub-card.primary-zone { grid-row: auto; min-height: 240px; }
+    .game-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 560px) {
+    #page { padding: 14px 10px 60px; }
+    .brand-text h1 { font-size: 19px; }
+    .game-grid { grid-template-columns: 1fr; }
+    .hub-card { padding: 15px; }
+  }
+</style>
+</head>
+<body>
+<div id="page">
+  <header>
+    <div class="brand">
+      <div class="brand-logo">🎮</div>
+      <div class="brand-text">
+        <h1>YunliX的游戏总站</h1>
+        <p>多板块个人游戏门户 · 支持 iPad / 手机 / 电脑</p>
+      </div>
+    </div>
+    <div class="top-status">
+      <div class="status-chip">状态 <b>在线</b></div>
+      <div class="status-chip" id="game-count-chip">游戏数 0</div>
+    </div>
+  </header>
+
+  <!-- 视图1：板块总览 -->
+  <section id="view-hub" class="view-section visible">
+    <div class="hero-strip">
+      <div>
+        <h2>欢迎回到游戏总站</h2>
+        <p>先选择要进入的板块；游戏区已按类型分门别类，后续可继续扩展聊天室、工具区等。</p>
+      </div>
+      <div class="hero-badge">GitHub Pages 静态部署</div>
+    </div>
+
+    <div class="hub-grid">
+      <!-- 游戏区：主板块，点击平滑展开 -->
+      <article class="hub-card primary-zone interactive" id="enter-games-card">
+        <div class="hub-card-top">
+          <div class="hub-icon">🎮</div>
+          <span class="zone-tag tag-live">已开放</span>
+        </div>
+        <h3>游戏区</h3>
+        <p>点击进入后，将平滑展开为按类别分组的游戏矩阵：卡牌博弈、动作竞技、RPG剧情、休闲节奏等，并支持便捷添加新游戏。</p>
+        <div class="preview-chips">
+          <span class="mini-chip">🃏 卡牌策略</span>
+          <span class="mini-chip">⚔️ 动作竞技</span>
+          <span class="mini-chip">✨ RPG推理</span>
+          <span class="mini-chip">🎵 休闲节奏</span>
+        </div>
+        <div class="hub-meta">
+          <span>全部分类与游戏入口</span>
+          <span class="enter-arrow">点击进入 →</span>
+        </div>
+      </article>
+
+      <!-- 聊天区占位 -->
+      <article class="hub-card">
+        <div class="hub-card-top">
+          <div class="hub-icon">💬</div>
+          <span class="zone-tag tag-soon">敬请期待</span>
+        </div>
+        <h3>聊天区</h3>
+        <p>预留的互动交流板块，后续可挂接留言板、战绩吐槽、联机房间或轻量聊天组件。</p>
+        <div class="hub-meta">
+          <span>占位模块 · 暂未开放</span>
+          <span>开发中</span>
+        </div>
+      </article>
+
+      <!-- 公告与战绩 -->
+      <article class="hub-card">
+        <div class="hub-card-top">
+          <div class="hub-icon">📢</div>
+          <span class="zone-tag tag-wip">持续更新</span>
+        </div>
+        <h3>公告与战绩区</h3>
+        <p>用于展示更新日志、各游戏本地排行/成绩汇总、以及后续活动说明。</p>
+        <div class="hub-meta">
+          <span>版本 v2.0 · 分类门户重构</span>
+          <span>已挂载</span>
+        </div>
+      </article>
+
+      <!-- 实验室/工具 -->
+      <article class="hub-card">
+        <div class="hub-card-top">
+          <div class="hub-icon">🧰</div>
+          <span class="zone-tag tag-soon">预留扩展</span>
+        </div>
+        <h3>实验室 / 工具区</h3>
+        <p>未来可放置小工具、音乐盒、随机抽奖、素材预览或独立小实验项目。</p>
+        <div class="hub-meta">
+          <span>扩展板块占位</span>
+          <span>待接入</span>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- 视图2：分类游戏区 -->
+  <section id="view-games" class="view-section hidden-view">
+    <div class="games-header">
+      <button class="back-hub-btn" id="back-hub-btn">← 返回板块总览</button>
+      <div class="cat-nav" id="cat-nav"></div>
+    </div>
+    <div id="categories-container"></div>
+  </section>
+
+  <footer>© Yunsite · Powered by GitHub Pages · 可继续扩展新板块与新游戏</footer>
+</div>
+
+<script>
+/* =========================================================
+   1. 分类配置（以后要加新分类，在这里加一行即可）
+   ========================================================= */
+const CATEGORIES = {
+  card: {
+    icon: '🃏',
+    title: '卡牌与策略博弈',
+    desc: '卡牌对战、身份推理、模拟操盘与医疗策略决策'
+  },
+  action: {
+    icon: '⚔️',
+    title: '动作与竞技对抗',
+    desc: '格斗连招、MOBA推塔与射击/海战对抗'
+  },
+  rpg: {
+    icon: '✨',
+    title: 'RPG 与剧情推理',
+    desc: '回合制动态视角战斗、法庭逆转与都市探索'
+  },
+  casual: {
+    icon: '🎵',
+    title: '休闲与节奏',
+    desc: '音游与轻量休闲玩法'
+  }
+};
+
+/* =========================================================
+   2. 游戏数据（以后加新游戏：复制一段对象改字段即可）
+   category 对应上面 CATEGORIES 的 key
+   url 填仓库里的相对路径
+   ready: false 会显示“开发中/待更新”
+   ========================================================= */
+const GAMES_DATA = [
+  // ---- 卡牌与策略博弈 ----
+  {
+    category: 'card',
+    icon: '🃏',
+    title: '前线指挥官 · KARDS Lite',
+    desc: '精简卡牌对战：指挥点、单位部署、攻击反击、简单 AI。',
+    url: './kards-lite/',
+    ready: true,
+    tag: '开始游戏'
+  },
+  {
+    category: 'card',
+    icon: '🀄',
+    title: '三国杀 · 墨染三国',
+    desc: '5人身份局卡牌博弈，16武将技能、装备判定与主忠反内对抗。',
+    url: './Sanguosha.html',
+    ready: true,
+    tag: '开始游戏'
+  },
+  {
+    category: 'card',
+    icon: '📈',
+    title: '模拟同花顺',
+    desc: '随机动态 K 线、五档盘口、限时买卖与收益率排行榜。',
+    url: './Money.html',
+    ready: true,
+    tag: '开始游戏'
+  },
+  {
+    category: 'card',
+    icon: '🏥',
+    title: '急诊与危重症门诊',
+    desc: '分诊六张病床，动态表情分级，护士辅助与多难度跨系统病例。',
+    url: './Doctor.html',
+    ready: true,
+    tag: '开始游戏'
+  },
+
+  // ---- 动作与竞技对抗 ----
+  {
+    category: 'action',
+    icon: '🔥',
+    title: '火柴人格斗',
+    desc: '横版格斗：三段连招、剑气、格挡护盾与漫天剑雨。',
+    url: './Fight.html',
+    ready: true,
+    tag: '开始游戏'
+  },
+  {
+    category: 'action',
+    icon: '⚔️',
+    title: 'honor of kings',
+    desc: '简化版 5v5 MOBA：三路分路、兵线、经济、推塔与击杀播报。',
+    url: './Kingindex.html',
+    ready: true,
+    tag: '开始游戏'
+  },
+  {
+    category: 'action',
+    icon: '🔫',
+    title: '零度协议',
+    desc: '3D 立体枪战游戏，4v4 策略对抗。',
+    url: './Gun.html',
+    ready: true,
+    tag: '开始游戏'
+  },
+  {
+    category: 'action',
+    icon: '🚢',
+    title: '钢铁地平线',
+    desc: '海上战舰对抗，多种模式、多种战舰。',
+    url: './Haizhan.html',
+    ready: true,
+    tag: '开始游戏'
+  },
+
+  // ---- RPG 与剧情推理 ----
+  {
+    category: 'rpg',
+    icon: '🎴',
+    title: '回合制战斗（崩铁Lite）',
+    desc: '速度行动轴、战技点、动态伪3D斜后方镜头与角色技能。',
+    url: './Hongkai.html',
+    ready: true,
+    tag: '开始游戏'
+  },
+  {
+    category: 'rpg',
+    icon: '⚖️',
+    title: '逆转裁判！',
+    desc: '作为辩护律师，收集证据在法庭上逆转乾坤。',
+    url: './Nizhuan.html',
+    ready: true,
+    tag: '开始游戏'
+  },
+  {
+    category: 'rpg',
+    icon: '🏘️',
+    title: '异环 mini 都市',
+    desc: '大型开放性都市世界，3d 呈现。',
+    url: './Dushi.html',
+    ready: true,
+    tag: '开始游戏'
+  },
+
+  // ---- 休闲与节奏 ----
+  {
+    category: 'casual',
+    icon: '🎹',
+    title: '棱彩键盘',
+    desc: '下落式 3d 音游，简中难三款难度，自由调整 4K。',
+    url: './Music.html',
+    ready: true,
+    tag: '开始游戏'
+  }
+];
+
+/* =========================================================
+   3. 渲染与视图平滑切换
+   ========================================================= */
+const viewHub = document.getElementById('view-hub');
+const viewGames = document.getElementById('view-games');
+const categoriesContainer = document.getElementById('categories-container');
+const catNav = document.getElementById('cat-nav');
+const enterGamesCard = document.getElementById('enter-games-card');
+const backHubBtn = document.getElementById('back-hub-btn');
+const gameCountChip = document.getElementById('game-count-chip');
+
+function renderCategories() {
+  categoriesContainer.innerHTML = '';
+  catNav.innerHTML = '';
+
+  Object.keys(CATEGORIES).forEach(catKey => {
+    const cat = CATEGORIES[catKey];
+    const list = GAMES_DATA.filter(g => g.category === catKey);
+    if (!list.length) return;
+
+    // 顶部快捷标签
+    const navBtn = document.createElement('button');
+    navBtn.className = 'cat-nav-btn';
+    navBtn.textContent = `${cat.icon} ${cat.title}`;
+    navBtn.onclick = () => {
+      const target = document.getElementById('cat-box-' + catKey);
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.querySelectorAll('.cat-nav-btn').forEach(b => b.classList.remove('active'));
+      navBtn.classList.add('active');
+    };
+    catNav.appendChild(navBtn);
+
+    // 分类大框
+    const box = document.createElement('div');
+    box.className = 'category-box';
+    box.id = 'cat-box-' + catKey;
+
+    const head = document.createElement('div');
+    head.className = 'category-head';
+    head.innerHTML = `
+      <div class="category-title">${cat.icon} ${cat.title}</div>
+      <div class="category-desc">${cat.desc} · 共 ${list.length} 款</div>
+    `;
+    box.appendChild(head);
+
+    const grid = document.createElement('div');
+    grid.className = 'game-grid';
+
+    list.forEach(g => {
+      const card = document.createElement(g.ready ? 'a' : 'div');
+      card.className = 'game-card' + (g.ready ? '' : ' soon');
+      if (g.ready) card.href = g.url;
+
+      card.innerHTML = `
+        <div class="game-icon">${g.icon}</div>
+        <div class="game-title">${g.title}</div>
+        <div class="game-desc">${g.desc}</div>
+        <span class="game-tag">${g.tag || (g.ready ? '开始游戏' : '开发中')}</span>
+      `;
+
+      if (!g.ready) {
+        card.addEventListener('click', () => {
+          alert('这个游戏还在开发中，敬请期待～');
+        });
+      }
+      grid.appendChild(card);
+    });
+
+    box.appendChild(grid);
+    categoriesContainer.appendChild(box);
+  });
+
+  gameCountChip.textContent = `游戏数 ${GAMES_DATA.length}`;
+}
+
+function switchView(fromEl, toEl) {
+  fromEl.classList.remove('visible');
+  fromEl.classList.add('fade-out');
+
+  setTimeout(() => {
+    fromEl.classList.add('hidden-view');
+    fromEl.classList.remove('fade-out');
+
+    toEl.classList.remove('hidden-view');
+    toEl.classList.remove('visible');
+    toEl.classList.add('fade-in');
+
+    // 强制重排触发过渡
+    void toEl.offsetWidth;
+
+    requestAnimationFrame(() => {
+      toEl.classList.remove('fade-in');
+      toEl.classList.add('visible');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }, 360);
+}
+
+enterGamesCard.addEventListener('click', () => {
+  switchView(viewHub, viewGames);
+});
+
+backHubBtn.addEventListener('click', () => {
+  switchView(viewGames, viewHub);
+});
+
+renderCategories();
+</script>
+</body>
+</html>
