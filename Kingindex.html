@@ -1,0 +1,3771 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>王者峡谷 · 精简MOBA</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #060a10; color: #e8eef8;
+    font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  #app {
+    width: 100vw; height: 100vh;
+    display: flex; flex-direction: column;
+    background: #060a10;
+  }
+  #stage-wrap {
+    flex: 1; position: relative; overflow: hidden;
+    background: radial-gradient(circle at 50% 50%, #0d1726 0%, #05080d 100%);
+  }
+  canvas#game {
+    width: 100%; height: 100%; display: block;
+  }
+  /* 顶部状态栏 */
+  #top-hud {
+    position: absolute; top: 8px; left: 10px;
+    display: flex; flex-wrap: wrap; gap: 8px;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .hud-pill {
+    background: rgba(8, 14, 24, 0.78);
+    border: 1px solid rgba(120, 190, 255, 0.22);
+    border-radius: 10px;
+    padding: 5px 10px;
+    font-size: 11px; color: #cfe2ff;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.35);
+  }
+  .hud-pill b { color: #ffd166; }
+  /* 小地图 */
+  #minimap {
+    position: absolute; top: 8px; right: 10px;
+    width: 138px; height: 138px;
+    border-radius: 10px;
+    border: 1px solid rgba(120, 190, 255, 0.35);
+    background: rgba(6, 12, 20, 0.85);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    z-index: 5;
+  }
+  /* 击杀播报 */
+  #banner {
+    position: absolute; top: 12px; left: 50%;
+    transform: translateX(-50%);
+    background: linear-gradient(90deg, rgba(20,30,50,0.9), rgba(60,30,20,0.9), rgba(20,30,50,0.9));
+    border: 1px solid rgba(255, 209, 102, 0.65);
+    color: #fff2c6;
+    padding: 7px 20px;
+    border-radius: 999px;
+    font-size: 14px; font-weight: 700;
+    letter-spacing: 1px;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.25s;
+    pointer-events: none;
+    z-index: 8;
+    box-shadow: 0 0 20px rgba(255, 180, 60, 0.25);
+  }
+  #banner.show { opacity: 1; }
+  /* 阵亡提示 */
+  #death-tip {
+    position: absolute; left: 50%; bottom: 18px;
+    transform: translateX(-50%);
+    background: rgba(30, 8, 8, 0.85);
+    border: 1px solid rgba(255, 90, 90, 0.55);
+    color: #ffb3b3;
+    padding: 8px 18px;
+    border-radius: 10px;
+    font-size: 14px; font-weight: 700;
+    display: none;
+    z-index: 6;
+  }
+  /* 底部操作栏 */
+  #controls {
+    height: 96px;
+    padding: 8px 12px 10px;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    background: rgba(5, 9, 15, 0.92);
+    border-top: 1px solid rgba(120, 200, 255, 0.14);
+    z-index: 5;
+  }
+  #joystick-zone {
+    position: relative;
+    flex: 1;
+    max-width: 260px;
+    height: 78px;
+    border-radius: 14px;
+    background: rgba(255,255,255,0.025);
+    border: 1px dashed rgba(120, 200, 255, 0.18);
+    overflow: hidden;
+    touch-action: none;
+    flex-shrink: 0;
+  }
+  .zone-hint {
+    position: absolute; bottom: 3px; left: 0; right: 0;
+    text-align: center; font-size: 9px; color: rgba(150,190,230,0.35);
+    pointer-events: none;
+  }
+  #joystick {
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 66px; height: 66px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    opacity: 0.72;
+    transition: left 0.12s ease-out, top 0.12s ease-out, opacity 0.12s;
+  }
+  #joystick.active { opacity: 1; transition: none; }
+  .joy-base {
+    position: relative;
+    width: 66px; height: 66px; border-radius: 50%;
+    background: radial-gradient(circle at 50% 42%, rgba(44,72,112,0.92), rgba(10,16,28,0.96));
+    border: 1px solid rgba(130,200,255,0.4);
+    box-shadow: inset 0 4px 10px rgba(0,0,0,0.65);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .joy-knob {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #d4f6ff, #3898ff 58%, #11499c);
+    border: 1px solid rgba(230,250,255,0.85);
+    box-shadow: 0 0 12px rgba(80,190,255,0.68);
+  }
+  .right-actions {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .action-btn {
+    border: 1px solid rgba(140,200,255,0.3);
+    color: #eef6ff;
+    border-radius: 50%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; position: relative; overflow: hidden;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.15);
+    touch-action: none;
+    transition: transform 0.08s, filter 0.12s;
+  }
+  .action-btn:active { transform: scale(0.93); filter: brightness(1.2); }
+  .skill-main {
+    width: 72px; height: 72px;
+    background: radial-gradient(circle at 35% 30%, #ffe28a, #c96f14 62%, #4b1c04);
+    border-color: rgba(255,230,150,0.75);
+    font-size: 13px; font-weight: 800;
+  }
+  .skill-main .sub { font-size: 10px; font-weight: 600; opacity: 0.9; margin-top: 2px; }
+  .recall-btn {
+    width: 54px; height: 54px;
+    background: radial-gradient(circle at 35% 30%, #8ff7ee, #0e7c8a 65%, #043542);
+    border-color: rgba(160,255,245,0.65);
+    font-size: 12px; font-weight: 700;
+  }
+  .cd-ring {
+    position: absolute; inset: 0; border-radius: 50%;
+    background: conic-gradient(rgba(3,6,12,0.84) var(--pct, 0%), transparent 0);
+    pointer-events: none;
+  }
+  .cd-text {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; font-weight: 800; color: #fff;
+    text-shadow: 0 1px 4px #000; pointer-events: none;
+  }
+  .hidden { display: none !important; }
+
+  /* 开始菜单 */
+  #menu-overlay, #result-overlay {
+    position: absolute; inset: 0; z-index: 20;
+    background: rgba(4, 8, 14, 0.92);
+    backdrop-filter: blur(5px);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 16px;
+    overflow-y: auto;
+  }
+  #menu-overlay.hidden, #result-overlay.hidden { display: none; }
+  .menu-title {
+    font-size: 28px; font-weight: 800; letter-spacing: 4px;
+    color: #ffd166; margin-bottom: 4px;
+    text-shadow: 0 0 20px rgba(255,209,102,0.4);
+  }
+  .menu-sub { font-size: 12px; color: #8fa5c0; margin-bottom: 18px; }
+  .section-label {
+    align-self: flex-start; max-width: 720px; width: 100%; margin: 0 auto 8px;
+    font-size: 13px; color: #9fc3ef; letter-spacing: 1px;
+  }
+  .menu-inner { width: 100%; max-width: 720px; }
+  .lane-row, .hero-row {
+    display: grid; gap: 10px; margin-bottom: 16px;
+  }
+  .lane-row { grid-template-columns: repeat(3, 1fr); }
+  .hero-row { grid-template-columns: repeat(3, 1fr); }
+  .pick-btn {
+    background: linear-gradient(160deg, rgba(28,40,62,0.9), rgba(12,18,28,0.95));
+    border: 1px solid rgba(120,180,255,0.24);
+    border-radius: 12px;
+    padding: 12px 10px;
+    color: #dbe9ff;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.15s;
+  }
+  .pick-btn:hover { border-color: rgba(140,210,255,0.6); }
+  .pick-btn.selected {
+    border-color: #ffd166;
+    background: linear-gradient(160deg, rgba(70,52,18,0.92), rgba(24,18,8,0.96));
+    box-shadow: 0 0 18px rgba(255,209,102,0.3);
+  }
+  .pick-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; color: #fff; }
+  .pick-desc { font-size: 11px; color: #9bb0ca; line-height: 1.4; }
+  .start-btn {
+    width: 100%; margin-top: 8px;
+    padding: 14px;
+    border: none; border-radius: 12px;
+    background: linear-gradient(135deg, #ffd166, #ff8a3c);
+    color: #1a1204; font-size: 17px; font-weight: 800; letter-spacing: 2px;
+    cursor: pointer;
+    box-shadow: 0 6px 24px rgba(255, 170, 60, 0.35);
+  }
+  .result-stats {
+    margin: 14px 0 20px; font-size: 14px; color: #b9c8dc; text-align: center; line-height: 1.8;
+  }
+  @media (max-width: 640px) {
+    #minimap { width: 106px; height: 106px; }
+    .menu-title { font-size: 22px; }
+    .pick-title { font-size: 13px; }
+    .pick-desc { font-size: 10px; }
+    .skill-main { width: 64px; height: 64px; font-size: 12px; }
+    .recall-btn { width: 48px; height: 48px; font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage-wrap">
+    <canvas id="game"></canvas>
+
+    <div id="top-hud">
+      <div class="hud-pill">时间 <b id="hud-time">00:00</b></div>
+      <div class="hud-pill">经济 <b id="hud-gold">0</b></div>
+      <div class="hud-pill">等级 <b id="hud-level">1</b></div>
+      <div class="hud-pill">蓝塔 <b id="hud-blue-towers">6</b> / 红塔 <b id="hud-red-towers">6</b></div>
+    </div>
+
+    <canvas id="minimap" width="160" height="160"></canvas>
+    <div id="banner"></div>
+    <div id="death-tip"></div>
+
+    <!-- 开始菜单 -->
+    <div id="menu-overlay">
+      <div class="menu-inner">
+        <div class="menu-title">王者峡谷 · 精简MOBA</div>
+        <div class="menu-sub">5v5 三路推塔 · 率先摧毁敌方水晶获胜</div>
+
+        <div class="section-label">1. 选择你的分路</div>
+        <div class="lane-row" id="lane-row">
+          <button class="pick-btn selected" data-lane="top">
+            <div class="pick-title">上路</div>
+            <div class="pick-desc">抗压推进，适合稳健带线</div>
+          </button>
+          <button class="pick-btn" data-lane="mid">
+            <div class="pick-title">中路</div>
+            <div class="pick-desc">核心交战，节奏最快</div>
+          </button>
+          <button class="pick-btn" data-lane="bot">
+            <div class="pick-title">下路</div>
+            <div class="pick-desc">发育推塔，双人配合</div>
+          </button>
+        </div>
+
+        <div class="section-label">2. 选择你的英雄</div>
+        <div class="hero-row" id="hero-row">
+          <button class="pick-btn selected" data-hero="warrior">
+            <div class="pick-title">破军战士</div>
+            <div class="pick-desc">近战高血 · 技能：旋风斩（范围伤害+回血）</div>
+          </button>
+          <button class="pick-btn" data-hero="archer">
+            <div class="pick-title">流光射手</div>
+            <div class="pick-desc">远程高速 · 技能：穿云箭（穿透高伤）</div>
+          </button>
+          <button class="pick-btn" data-hero="mage">
+            <div class="pick-title">星陨法师</div>
+            <div class="pick-desc">范围爆发 · 技能：星陨术（范围轰炸）</div>
+          </button>
+        </div>
+
+        <button class="start-btn" id="start-btn">进入峡谷</button>
+      </div>
+    </div>
+
+    <!-- 结算 -->
+    <div id="result-overlay" class="hidden">
+      <div class="menu-title" id="result-title">胜利</div>
+      <div class="menu-sub" id="result-sub">敌方水晶已被摧毁</div>
+      <div class="result-stats" id="result-stats"></div>
+      <button class="start-btn" id="restart-btn" style="max-width:300px;">再来一局</button>
+    </div>
+  </div>
+
+  <div id="controls">
+    <div id="joystick-zone">
+      <div id="joystick">
+        <div class="joy-base">
+          <div class="joy-knob" id="joy-knob"></div>
+        </div>
+      </div>
+      <div class="zone-hint">按住拖动移动</div>
+    </div>
+    <div class="right-actions">
+      <button class="action-btn recall-btn" id="recall-btn">
+        <span>回城</span>
+        <div class="cd-ring" id="recall-ring"></div>
+        <div class="cd-text hidden" id="recall-cd"></div>
+      </button>
+      <button class="action-btn skill-main" id="skill-btn">
+        <span id="skill-name">技能</span>
+        <span class="sub" id="skill-sub">旋风斩</span>
+        <div class="cd-ring" id="skill-ring"></div>
+        <div class="cd-text hidden" id="skill-cd"></div>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const miniCanvas = document.getElementById('minimap');
+  const miniCtx = miniCanvas.getContext('2d');
+
+  const WORLD_W = 1000;
+  const WORLD_H = 1000;
+
+  // 三条分路路径（蓝方基地 100,900 -> 红方基地 900,100）
+  const LANES = {
+    top: [
+      { x: 100, y: 900 },
+      { x: 100, y: 520 },
+      { x: 100, y: 130 },
+      { x: 500, y: 130 },
+      { x: 900, y: 100 }
+    ],
+    mid: [
+      { x: 100, y: 900 },
+      { x: 500, y: 500 },
+      { x: 900, y: 100 }
+    ],
+    bot: [
+      { x: 100, y: 900 },
+      { x: 480, y: 900 },
+      { x: 900, y: 900 },
+      { x: 900, y: 480 },
+      { x: 900, y: 100 }
+    ]
+  };
+
+  const LANE_NAMES = { top: '上路', mid: '中路', bot: '下路' };
+
+  const HERO_TEMPLATES = {
+    warrior: {
+      name: '破军战士', hp: 880, atk: 54, range: 96, atkSpeed: 1.15, speed: 228,
+      skill: '旋风斩', skillCd: 5.2, color: '#4fa8ff'
+    },
+    archer: {
+      name: '流光射手', hp: 620, atk: 64, range: 230, atkSpeed: 1.35, speed: 236,
+      skill: '穿云箭', skillCd: 5.0, color: '#4de3b0'
+    },
+    mage: {
+      name: '星陨法师', hp: 640, atk: 68, range: 215, atkSpeed: 1.08, speed: 222,
+      skill: '星陨术', skillCd: 5.6, color: '#b37aff'
+    }
+  };
+
+  const TOWER_DEFS = [
+    // 蓝方
+    { team: 'blue', lane: 'top', tier: 0, x: 100, y: 520 },
+    { team: 'blue', lane: 'top', tier: 1, x: 100, y: 270 },
+    { team: 'blue', lane: 'mid', tier: 0, x: 380, y: 620 },
+    { team: 'blue', lane: 'mid', tier: 1, x: 255, y: 745 },
+    { team: 'blue', lane: 'bot', tier: 0, x: 480, y: 900 },
+    { team: 'blue', lane: 'bot', tier: 1, x: 730, y: 900 },
+    // 红方
+    { team: 'red', lane: 'top', tier: 0, x: 480, y: 130 },
+    { team: 'red', lane: 'top', tier: 1, x: 730, y: 130 },
+    { team: 'red', lane: 'mid', tier: 0, x: 620, y: 380 },
+    { team: 'red', lane: 'mid', tier: 1, x: 745, y: 255 },
+    { team: 'red', lane: 'bot', tier: 0, x: 900, y: 520 },
+    { team: 'red', lane: 'bot', tier: 1, x: 900, y: 270 }
+  ];
+
+  let uid = 0;
+
+  function resize() {
+    const wrap = document.getElementById('stage-wrap');
+    const rect = wrap.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+    canvas._scale = Math.min(canvas.width / WORLD_W, canvas.height / WORLD_H);
+    canvas._ox = (canvas.width - WORLD_W * canvas._scale) / 2;
+    canvas._oy = (canvas.height - WORLD_H * canvas._scale) / 2;
+  }
+  window.addEventListener('resize', resize);
+
+  const state = {
+    phase: 'menu', // menu | playing | ended
+    time: 0,
+    waveTimer: 1.5,
+    selectedLane: 'top',
+    selectedHero: 'warrior',
+    player: null,
+    entities: [],
+    projectiles: [],
+    effects: [],
+    particles: [],
+    firstBlood: false,
+    bannerTimer: 0,
+    winner: null,
+    blueInnerDestroyed: 0,
+    redInnerDestroyed: 0,
+    shake: 0
+  };
+
+  // 输入
+  const moveInput = { x: 0, y: 0 };
+  const keys = { up: false, down: false, left: false, right: false };
+  let joyPointerId = null;
+
+  const joyZone = document.getElementById('joystick-zone');
+  const joyEl = document.getElementById('joystick');
+  const joyKnob = document.getElementById('joy-knob');
+
+  function resetJoystick() {
+    joyPointerId = null;
+    moveInput.x = 0;
+    moveInput.y = 0;
+    joyEl.classList.remove('active');
+    joyEl.style.left = '50%';
+    joyEl.style.top = '50%';
+    joyKnob.style.transform = 'translate(0px, 0px)';
+  }
+
+  function updateJoystick(e) {
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = e.clientX - cx;
+    let dy = e.clientY - cy;
+    const maxR = Math.min(rect.width, rect.height) * 0.32;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = dx / dist * maxR;
+      dy = dy / dist * maxR;
+    }
+    joyEl.style.left = (e.clientX - rect.left) + 'px';
+    joyEl.style.top = (e.clientY - rect.top) + 'px';
+    joyKnob.style.transform = `translate(${dx * 0.35}px, ${dy * 0.35}px)`;
+
+    const dead = 4;
+    if (dist > dead) {
+      moveInput.x = dx / maxR;
+      moveInput.y = dy / maxR;
+    } else {
+      moveInput.x = 0;
+      moveInput.y = 0;
+    }
+  }
+
+  joyZone.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (joyPointerId !== null) return;
+    joyPointerId = e.pointerId;
+    joyZone.setPointerCapture?.(e.pointerId);
+    joyEl.classList.add('active');
+    updateJoystick(e);
+  });
+  joyZone.addEventListener('pointermove', e => {
+    if (joyPointerId !== e.pointerId) return;
+    e.preventDefault();
+    updateJoystick(e);
+  });
+  function endJoy(e) {
+    if (joyPointerId !== e.pointerId) return;
+    e.preventDefault();
+    resetJoystick();
+  }
+  joyZone.addEventListener('pointerup', endJoy);
+  joyZone.addEventListener('pointercancel', endJoy);
+  joyZone.addEventListener('lostpointercapture', e => {
+    if (joyPointerId === e.pointerId) resetJoystick();
+  });
+
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (k === 'w' || k === 'arrowup') keys.up = true;
+    if (k === 's' || k === 'arrowdown') keys.down = true;
+    if (k === 'a' || k === 'arrowleft') keys.left = true;
+    if (k === 'd' || k === 'arrowright') keys.right = true;
+    if (k === 'j' && state.phase === 'playing') castPlayerSkill();
+    if (k === 'k' && state.phase === 'playing') startRecall();
+  });
+  window.addEventListener('keyup', e => {
+    const k = e.key.toLowerCase();
+    if (k === 'w' || k === 'arrowup') keys.up = false;
+    if (k === 's' || k === 'arrowdown') keys.down = false;
+    if (k === 'a' || k === 'arrowleft') keys.left = false;
+    if (k === 'd' || k === 'arrowright') keys.right = false;
+  });
+
+  // UI 引用
+  const menuOverlay = document.getElementById('menu-overlay');
+  const resultOverlay = document.getElementById('result-overlay');
+  const resultTitle = document.getElementById('result-title');
+  const resultSub = document.getElementById('result-sub');
+  const resultStats = document.getElementById('result-stats');
+  const bannerEl = document.getElementById('banner');
+  const deathTip = document.getElementById('death-tip');
+  const skillNameEl = document.getElementById('skill-name');
+  const skillSubEl = document.getElementById('skill-sub');
+  const skillRing = document.getElementById('skill-ring');
+  const skillCdEl = document.getElementById('skill-cd');
+  const recallRing = document.getElementById('recall-ring');
+  const recallCdEl = document.getElementById('recall-cd');
+
+  // 菜单选择
+  document.querySelectorAll('#lane-row .pick-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#lane-row .pick-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      state.selectedLane = btn.dataset.lane;
+    });
+  });
+  document.querySelectorAll('#hero-row .pick-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#hero-row .pick-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      state.selectedHero = btn.dataset.hero;
+      updateSkillButtonLabel(state.selectedHero);
+    });
+  });
+
+  function updateSkillButtonLabel(heroKey) {
+    const tpl = HERO_TEMPLATES[heroKey];
+    skillNameEl.textContent = '技能';
+    skillSubEl.textContent = tpl.skill;
+  }
+
+  document.getElementById('start-btn').addEventListener('click', startGame);
+  document.getElementById('restart-btn').addEventListener('click', () => {
+    resultOverlay.classList.add('hidden');
+    menuOverlay.classList.remove('hidden');
+    state.phase = 'menu';
+  });
+  document.getElementById('skill-btn').addEventListener('pointerdown', e => {
+    e.preventDefault();
+    castPlayerSkill();
+  });
+  document.getElementById('recall-btn').addEventListener('pointerdown', e => {
+    e.preventDefault();
+    startRecall();
+  });
+
+  // ================= 游戏初始化 =================
+  function makeTower(def) {
+    const isInner = def.tier === 1;
+    return {
+      id: ++uid, kind: 'tower', team: def.team, lane: def.lane, tier: def.tier,
+      x: def.x, y: def.y, radius: 24,
+      maxHp: isInner ? 1700 : 1450,
+      hp: isInner ? 1700 : 1450,
+      atk: isInner ? 105 : 88,
+      range: 235, atkSpeed: 0.88, atkCooldown: 0,
+      alive: true, name: `${def.team === 'blue' ? '我方' : '敌方'}${LANE_NAMES[def.lane]}${isInner ? '高地塔' : '外塔'}`
+    };
+  }
+
+  function makeCrystal(team) {
+    const blue = team === 'blue';
+    return {
+      id: ++uid, kind: 'crystal', team,
+      x: blue ? 100 : 900,
+      y: blue ? 900 : 100,
+      radius: 36,
+      maxHp: 3200, hp: 3200,
+      atk: 130, range: 250, atkSpeed: 1.0, atkCooldown: 0,
+      alive: true, name: blue ? '我方水晶' : '敌方水晶'
+    };
+  }
+
+  function makeHero(team, tplKey, lane, isPlayer, offsetIndex) {
+    const tpl = HERO_TEMPLATES[tplKey];
+    const blue = team === 'blue';
+    const baseX = blue ? 100 : 900;
+    const baseY = blue ? 900 : 100;
+    const angle = (offsetIndex || 0) * 0.9;
+    return {
+      id: ++uid, kind: 'hero', team, lane, isPlayer,
+      tplKey, name: tpl.name,
+      x: baseX + Math.cos(angle) * 18,
+      y: baseY + Math.sin(angle) * 18,
+      vx: 0, vy: 0,
+      radius: 17,
+      level: 1, gold: 0,
+      baseHp: tpl.hp, baseAtk: tpl.atk,
+      maxHp: tpl.hp, hp: tpl.hp, atk: tpl.atk,
+      range: tpl.range, atkSpeed: tpl.atkSpeed, atkCooldown: 0,
+      speed: tpl.speed,
+      facing: blue ? -Math.PI / 4 : Math.PI * 0.75,
+      alive: true, respawnTimer: 0,
+      skillCd: 0, skillMaxCd: tpl.skillCd,
+      recallCd: 0, recalling: 0,
+      kills: 0, deaths: 0, towerKills: 0,
+      aiState: 'push',
+      wpIndex: blue ? 1 : LANES[lane].length - 2,
+      color: tpl.color
+    };
+  }
+
+  function makeMinion(team, lane, idx) {
+    const blue = team === 'blue';
+    const isRanged = idx === 2;
+    return {
+      id: ++uid, kind: 'minion', team, lane,
+      x: blue ? 108 + (idx - 1) * 14 : 892 + (idx - 1) * 14,
+      y: blue ? 892 + (idx - 1) * 6 : 108 + (idx - 1) * 6,
+      radius: isRanged ? 8 : 9,
+      hp: isRanged ? 165 : 220,
+      maxHp: isRanged ? 165 : 220,
+      atk: isRanged ? 18 : 15,
+      range: isRanged ? 155 : 82,
+      atkSpeed: 1.1, atkCooldown: 0,
+      speed: 132,
+      alive: true,
+      isRanged,
+      wpIndex: blue ? 1 : LANES[lane].length - 2,
+      dir: blue ? 1 : -1,
+      offsetX: (Math.random() - 0.5) * 26,
+      offsetY: (Math.random() - 0.5) * 26,
+      target: null
+    };
+  }
+
+  function startGame() {
+    resize();
+    state.phase = 'playing';
+    state.time = 0;
+    state.waveTimer = 1.5;
+    state.entities = [];
+    state.projectiles = [];
+    state.effects = [];
+    state.particles = [];
+    state.firstBlood = false;
+    state.winner = null;
+    state.blueInnerDestroyed = 0;
+    state.redInnerDestroyed = 0;
+    state.shake = 0;
+
+    menuOverlay.classList.add('hidden');
+    resultOverlay.classList.add('hidden');
+    resetJoystick();
+
+    // 塔与水晶
+    TOWER_DEFS.forEach(def => state.entities.push(makeTower(def)));
+    state.entities.push(makeCrystal('blue'));
+    state.entities.push(makeCrystal('red'));
+
+    // 确定双方阵容
+    const allHeroes = ['warrior', 'archer', 'mage', 'warrior', 'archer'];
+    const enemyLanes = ['top', 'top', 'mid', 'bot', 'bot'];
+    const enemyHeroes = ['warrior', 'archer', 'mage', 'warrior', 'archer'];
+
+    // 敌方 5 AI
+    enemyLanes.forEach((lane, i) => {
+      const h = makeHero('red', enemyHeroes[i], lane, false, i);
+      state.entities.push(h);
+    });
+
+    // 我方 1 玩家 + 4 AI
+    const playerLane = state.selectedLane;
+    let allyLaneList;
+    if (playerLane === 'top') allyLaneList = ['top', 'mid', 'bot', 'bot'];
+    else if (playerLane === 'mid') allyLaneList = ['top', 'top', 'bot', 'bot'];
+    else allyLaneList = ['top', 'top', 'mid', 'bot'];
+
+    const allyTemplatesPool = ['warrior', 'archer', 'mage', 'warrior'];
+    const player = makeHero('blue', state.selectedHero, playerLane, true, 0);
+    state.player = player;
+    state.entities.push(player);
+
+    allyLaneList.forEach((lane, i) => {
+      const tpl = allyTemplatesPool[i % allyTemplatesPool.length];
+      const h = makeHero('blue', tpl, lane, false, i + 1);
+      state.entities.push(h);
+    });
+
+    updateSkillButtonLabel(state.selectedHero);
+    showBanner(`全军出击！你的分路：${LANE_NAMES[playerLane]}`, 2400);
+    updateHUD();
+  }
+
+  // ================= 工具函数 =================
+  function showBanner(text, duration = 2200) {
+    bannerEl.textContent = text;
+    bannerEl.classList.add('show');
+    state.bannerTimer = duration / 1000;
+  }
+
+  function dist(a, b) {
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+
+  function isInvulnerable(e) {
+    if (!e || !e.alive) return false;
+    if (e.kind === 'tower' && e.tier === 1) {
+      // 同队同路的外塔还活着，高地塔无敌
+      const outer = state.entities.find(t =>
+        t.kind === 'tower' && t.team === e.team && t.lane === e.lane && t.tier === 0
+      );
+      return outer && outer.alive;
+    }
+    if (e.kind === 'crystal') {
+      // 任意一路高地塔被拆后水晶才解除无敌
+      const innerAlive = state.entities.some(t =>
+        t.kind === 'tower' && t.team === e.team && t.tier === 1 && t.alive
+      );
+      return innerAlive;
+    }
+    return false;
+  }
+
+  function addGold(hero, amount) {
+    if (!hero || hero.kind !== 'hero') return;
+    hero.gold += amount;
+    if (hero.level < 15) {
+      const targetLevel = Math.min(15, 1 + Math.floor(hero.gold / 120));
+      if (targetLevel > hero.level) {
+        const diff = targetLevel - hero.level;
+        hero.level = targetLevel;
+        const tpl = HERO_TEMPLATES[hero.tplKey];
+        hero.maxHp = tpl.hp + (hero.level - 1) * 75;
+        hero.atk = tpl.atk + (hero.level - 1) * 6.8;
+        if (hero.alive) hero.hp = Math.min(hero.maxHp, hero.hp + diff * 75);
+      }
+    }
+  }
+
+  function addParticle(x, y, color, speed = 120, size = 2.5, life = 0.3) {
+    const a = Math.random() * Math.PI * 2;
+    state.particles.push({
+      x, y,
+      vx: Math.cos(a) * speed * (0.4 + Math.random() * 0.8),
+      vy: Math.sin(a) * speed * (0.4 + Math.random() * 0.8),
+      color, size, life, maxLife: life
+    });
+  }
+
+  function addEffect(type, data) {
+    state.effects.push(Object.assign({ type, life: 0.35, maxLife: 0.35 }, data));
+  }
+
+  function spawnHitFX(x, y, color) {
+    for (let i = 0; i < 6; i++) addParticle(x, y, color, 120, 2.4, 0.25);
+    addEffect('ring', { x, y, r: 6, maxR: 28, color });
+  }
+
+  // ================= 战斗与伤害 =================
+  function dealDamage(source, target, amount, isSkill = false) {
+    if (!target || !target.alive || isInvulnerable(target)) return;
+    target.hp -= amount;
+    spawnHitFX(target.x, target.y, source && source.team === 'blue' ? '#6ef2ff' : '#ff7a6b');
+    if (target.hp <= 0) {
+      target.hp = 0;
+      handleDeath(source, target);
+    }
+  }
+
+  function handleDeath(source, target) {
+    if (!target.alive) return;
+    target.alive = false;
+
+    const killerHero = source && source.kind === 'hero' ? source : null;
+
+    if (target.kind === 'minion') {
+      if (killerHero) addGold(killerHero, 32);
+      else {
+        // 小兵击杀归属最近敌方英雄
+        const near = state.entities
+          .filter(e => e.kind === 'hero' && e.alive && e.team !== target.team)
+          .sort((a, b) => dist(a, target) - dist(b, target))[0];
+        if (near && dist(near, target) < 320) addGold(near, 24);
+      }
+      return;
+    }
+
+    if (target.kind === 'hero') {
+      target.deaths++;
+      target.respawnTimer = 5 + target.level * 0.7;
+      target.recalling = 0;
+      if (killerHero) {
+        killerHero.kills++;
+        addGold(killerHero, 170);
+      } else {
+        const near = state.entities
+          .filter(e => e.kind === 'hero' && e.alive && e.team !== target.team)
+          .sort((a, b) => dist(a, target) - dist(b, target))[0];
+        if (near) addGold(near, 120);
+      }
+
+      // 助攻金币
+      state.entities.forEach(e => {
+        if (e.kind === 'hero' && e.alive && e.team !== target.team && e !== killerHero && dist(e, target) < 360) {
+          addGold(e, 55);
+        }
+      });
+
+      const killerName = killerHero ? killerHero.name : '防御塔';
+      if (!state.firstBlood) {
+        state.firstBlood = true;
+        showBanner(`第一滴血！ ${killerName} 击败了 ${target.name}`, 2800);
+      } else {
+        showBanner(`${killerName} 击败了 ${target.name}`, 2200);
+      }
+      state.shake = Math.max(state.shake, 8);
+      return;
+    }
+
+    if (target.kind === 'tower') {
+      if (killerHero) {
+        killerHero.towerKills++;
+        addGold(killerHero, 210);
+      } else {
+        const near = state.entities
+          .filter(e => e.kind === 'hero' && e.alive && e.team !== target.team)
+          .sort((a, b) => dist(a, target) - dist(b, target))[0];
+        if (near) addGold(near, 160);
+      }
+
+      if (target.tier === 1) {
+        if (target.team === 'red') state.redInnerDestroyed++;
+        else state.blueInnerDestroyed++;
+        showBanner(
+          target.team === 'red'
+            ? `我方摧毁敌方${LANE_NAMES[target.lane]}高地塔！水晶已解除无敌`
+            : `敌方摧毁我方${LANE_NAMES[target.lane]}高地塔！`,
+          2600
+        );
+      } else {
+        showBanner(
+          target.team === 'red'
+            ? `我方摧毁敌方${LANE_NAMES[target.lane]}外塔`
+            : `敌方摧毁我方${LANE_NAMES[target.lane]}外塔`,
+          2200
+        );
+      }
+      state.shake = Math.max(state.shake, 10);
+      return;
+    }
+
+    if (target.kind === 'crystal') {
+      endGame(target.team === 'red' ? 'blue' : 'red');
+    }
+  }
+
+  function endGame(winnerTeam) {
+    if (state.phase !== 'playing') return;
+    state.phase = 'ended';
+    state.winner = winnerTeam;
+    const win = winnerTeam === 'blue';
+    resultTitle.textContent = win ? '胜利' : '失败';
+    resultSub.textContent = win ? '敌方水晶已被摧毁' : '我方水晶被摧毁了';
+    const p = state.player;
+    resultStats.innerHTML = `
+      <div>分路：${LANE_NAMES[p.lane]} · 英雄：${p.name}</div>
+      <div>等级 ${p.level} · 经济 ${Math.floor(p.gold)}</div>
+      <div>击杀 ${p.kills} · 阵亡 ${p.deaths} · 推塔 ${p.towerKills}</div>
+    `;
+    resultOverlay.classList.remove('hidden');
+    deathTip.style.display = 'none';
+  }
+
+  // ================= 攻击与技能 =================
+  function findEnemyTargets(attacker, range, includeInvuln = false) {
+    const res = [];
+    for (const e of state.entities) {
+      if (!e.alive || e.team === attacker.team) continue;
+      if (!includeInvuln && isInvulnerable(e)) continue;
+      const r = range + (e.radius || 0);
+      if (Math.hypot(e.x - attacker.x, e.y - attacker.y) <= r) res.push(e);
+    }
+    return res;
+  }
+
+  function pickHeroAutoTarget(hero) {
+    const targets = findEnemyTargets(hero, hero.range);
+    if (!targets.length) return null;
+    // 优先近处英雄 > 小兵 > 塔/水晶
+    const enemyHeroes = targets.filter(t => t.kind === 'hero');
+    if (enemyHeroes.length) {
+      enemyHeroes.sort((a, b) => dist(hero, a) - dist(hero, b));
+      return enemyHeroes[0];
+    }
+    const minions = targets.filter(t => t.kind === 'minion');
+    if (minions.length) {
+      minions.sort((a, b) => dist(hero, a) - dist(hero, b));
+      return minions[0];
+    }
+    const towers = targets.filter(t => t.kind === 'tower' || t.kind === 'crystal');
+    towers.sort((a, b) => dist(hero, a) - dist(hero, b));
+    return towers[0] || null;
+  }
+
+  function performHeroAttack(hero, target) {
+    if (!target || !target.alive || isInvulnerable(target)) return;
+    hero.facing = Math.atan2(target.y - hero.y, target.x - hero.x);
+    hero.atkCooldown = 1 / hero.atkSpeed;
+
+    const dmg = hero.atk;
+    if (hero.range > 140) {
+      // 远程投射物
+      state.projectiles.push({
+        x: hero.x + Math.cos(hero.facing) * 14,
+        y: hero.y + Math.sin(hero.facing) * 14,
+        vx: Math.cos(hero.facing) * 760,
+        vy: Math.sin(hero.facing) * 760,
+        target, source: hero, team: hero.team,
+        damage: dmg, color: hero.team === 'blue' ? '#7ff0ff' : '#ff8a6b',
+        radius: 5, life: 1.0, pierce: false, hitSet: null
+      });
+    } else {
+      dealDamage(hero, target, dmg);
+      addEffect('slash', {
+        x: (hero.x + target.x) / 2, y: (hero.y + target.y) / 2,
+        color: hero.team === 'blue' ? '#9dfcff' : '#ff9b7a'
+      });
+    }
+  }
+
+  function castSkillForHero(hero, forcedTarget = null) {
+    if (!hero.alive || hero.skillCd > 0) return;
+    hero.skillCd = hero.skillMaxCd;
+    const isPlayer = hero.isPlayer;
+    const enemyTeam = hero.team === 'blue' ? 'red' : 'blue';
+    const color = hero.team === 'blue' ? '#5ff2ff' : '#ff5f5f';
+
+    if (hero.tplKey === 'warrior') {
+      // 旋风斩：周围 AOE + 回血
+      const R = 155;
+      addEffect('aoe', { x: hero.x, y: hero.y, r: 20, maxR: R, color: isPlayer ? '#ffd166' : color });
+      for (let i = 0; i < 16; i++) addParticle(hero.x, hero.y, isPlayer ? '#ffd166' : color, 180, 3, 0.4);
+      state.entities.forEach(e => {
+        if (e.alive && e.team === enemyTeam && !isInvulnerable(e)) {
+          if (dist(hero, e) <= R + (e.radius || 0)) {
+            dealDamage(hero, e, hero.atk * 2.35, true);
+          }
+        }
+      });
+      hero.hp = Math.min(hero.maxHp, hero.hp + hero.maxHp * 0.12);
+      state.shake = Math.max(state.shake, 6);
+    } else if (hero.tplKey === 'archer') {
+      // 穿云箭：朝最近敌人方向发射穿透箭
+      let target = forcedTarget;
+      if (!target || !target.alive) {
+        const enemies = state.entities
+          .filter(e => e.alive && e.team === enemyTeam && !isInvulnerable(e))
+          .sort((a, b) => dist(hero, a) - dist(hero, b));
+        target = enemies[0];
+      }
+      if (target) hero.facing = Math.atan2(target.y - hero.y, target.x - hero.x);
+      const hitSet = new Set();
+      state.projectiles.push({
+        x: hero.x + Math.cos(hero.facing) * 16,
+        y: hero.y + Math.sin(hero.facing) * 16,
+        vx: Math.cos(hero.facing) * 920,
+        vy: Math.sin(hero.facing) * 920,
+        target: null, source: hero, team: hero.team,
+        damage: hero.atk * 2.55,
+        color: isPlayer ? '#ffe38a' : '#8dffcf',
+        radius: 14, life: 0.95, pierce: true, hitSet
+      });
+      state.shake = Math.max(state.shake, 5);
+    } else if (hero.tplKey === 'mage') {
+      // 星陨术：在目标区域降下范围伤害
+      let tx = hero.x + Math.cos(hero.facing) * 240;
+      let ty = hero.y + Math.sin(hero.facing) * 240;
+      const enemies = state.entities
+        .filter(e => e.alive && e.team === enemyTeam && !isInvulnerable(e) && dist(hero, e) < 340)
+        .sort((a, b) => dist(hero, a) - dist(hero, b));
+      if (enemies.length) {
+        tx = enemies[0].x;
+        ty = enemies[0].y;
+      }
+      const R = 150;
+      addEffect('aoe', { x: tx, y: ty, r: 18, maxR: R, color: isPlayer ? '#ffd166' : color, delay: 0.25, done: false, owner: hero, dmg: hero.atk * 2.9 });
+      state.shake = Math.max(state.shake, 5);
+    }
+  }
+
+  function castPlayerSkill() {
+    if (state.phase !== 'playing') return;
+    const p = state.player;
+    if (!p || !p.alive) return;
+    castSkillForHero(p, null);
+  }
+
+  function startRecall() {
+    if (state.phase !== 'playing') return;
+    const p = state.player;
+    if (!p || !p.alive || p.recallCd > 0 || p.recalling > 0) return;
+    p.recalling = 1.2;
+    showBanner('正在回城... 移动或受击将打断', 1200);
+  }
+
+  // ================= 波次与小兵 =================
+  function spawnWave() {
+    const lanes = ['top', 'mid', 'bot'];
+    for (const lane of lanes) {
+      for (const team of ['blue', 'red']) {
+        for (let i = 0; i < 3; i++) {
+          state.entities.push(makeMinion(team, lane, i));
+        }
+      }
+    }
+  }
+
+  // ================= 更新逻辑 =================
+  function update(dt) {
+    if (state.phase !== 'playing') return;
+    state.time += dt;
+
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
+
+    if (state.bannerTimer > 0) {
+      state.bannerTimer -= dt;
+      if (state.bannerTimer <= 0) bannerEl.classList.remove('show');
+    }
+
+    // 兵线刷新
+    state.waveTimer -= dt;
+    if (state.waveTimer <= 0) {
+      state.waveTimer = 9.5;
+      const minionCount = state.entities.filter(e => e.kind === 'minion' && e.alive).length;
+      if (minionCount < 54) spawnWave();
+    }
+
+    // 合成键盘方向
+    let kx = 0, ky = 0;
+    if (keys.left) kx -= 1;
+    if (keys.right) kx += 1;
+    if (keys.up) ky -= 1;
+    if (keys.down) ky += 1;
+    if (kx !== 0 || ky !== 0) {
+      const len = Math.hypot(kx, ky) || 1;
+      moveInput.x = kx / len;
+      moveInput.y = ky / len;
+    } else if (joyPointerId === null) {
+      moveInput.x = 0;
+      moveInput.y = 0;
+    }
+
+    // 更新所有实体
+    const entities = state.entities;
+    for (const e of entities) {
+      if (e.kind === 'hero') updateHero(e, dt);
+      else if (e.kind === 'minion') updateMinion(e, dt);
+      else if (e.kind === 'tower' || e.kind === 'crystal') updateStructure(e, dt);
+    }
+
+    // 弹道
+    for (const pr of state.projectiles) {
+      pr.x += pr.vx * dt;
+      pr.y += pr.vy * dt;
+      pr.life -= dt;
+
+      if (pr.target) {
+        if (!pr.target.alive) { pr.life = 0; continue; }
+        if (Math.hypot(pr.x - pr.target.x, pr.y - pr.target.y) <= pr.target.radius + 12) {
+          dealDamage(pr.source, pr.target, pr.damage, true);
+          pr.life = 0;
+        }
+      } else if (pr.pierce) {
+        // 穿透箭命中检测
+        for (const e of entities) {
+          if (!e.alive || e.team === pr.team || isInvulnerable(e)) continue;
+          if (pr.hitSet.has(e.id)) continue;
+          if (Math.hypot(pr.x - e.x, pr.y - e.y) <= e.radius + pr.radius) {
+            pr.hitSet.add(e.id);
+            dealDamage(pr.source, e, pr.damage, true);
+          }
+        }
+      }
+    }
+    state.projectiles = state.projectiles.filter(pr => pr.life > 0 && pr.x > -50 && pr.x < 1050 && pr.y > -50 && pr.y < 1050);
+
+    // 特效与粒子
+    for (const fx of state.effects) {
+      fx.life -= dt;
+      if (fx.type === 'ring' || fx.type === 'aoe') {
+        fx.r += (fx.maxR - fx.r) * Math.min(1, dt * 10);
+      }
+      if (fx.type === 'aoe' && fx.done === false) {
+        fx.delay -= dt;
+        if (fx.delay <= 0) {
+          fx.done = true;
+          // 范围结算
+          const owner = fx.owner;
+          if (owner) {
+            const enemyTeam = owner.team === 'blue' ? 'red' : 'blue';
+            for (const e of entities) {
+              if (e.alive && e.team === enemyTeam && !isInvulnerable(e)) {
+                if (Math.hypot(e.x - fx.x, e.y - fx.y) <= fx.maxR + (e.radius || 0)) {
+                  dealDamage(owner, e, fx.dmg, true);
+                }
+              }
+            }
+            for (let i = 0; i < 18; i++) {
+              addParticle(fx.x + (Math.random() - 0.5) * 90, fx.y + (Math.random() - 0.5) * 90, fx.color, 200, 3, 0.4);
+            }
+            state.shake = Math.max(state.shake, 8);
+          }
+        }
+      }
+    }
+    state.effects = state.effects.filter(fx => fx.life > 0 || (fx.type === 'aoe' && fx.done === false));
+
+    for (const pt of state.particles) {
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vy += 90 * dt;
+      pt.life -= dt;
+    }
+    state.particles = state.particles.filter(pt => pt.life > 0);
+
+    // 清理死亡小兵
+    state.entities = state.entities.filter(e => !(e.kind === 'minion' && !e.alive));
+
+    updateHUD();
+  }
+
+  function updateHero(h, dt) {
+    h.atkCooldown = Math.max(0, h.atkCooldown - dt);
+    h.skillCd = Math.max(0, h.skillCd - dt);
+    h.recallCd = Math.max(0, h.recallCd - dt);
+
+    if (!h.alive) {
+      h.respawnTimer -= dt;
+      if (h.respawnTimer <= 0) {
+        h.alive = true;
+        h.hp = h.maxHp;
+        const blue = h.team === 'blue';
+        h.x = blue ? 100 : 900;
+        h.y = blue ? 900 : 100;
+        h.wpIndex = blue ? 1 : LANES[h.lane].length - 2;
+        h.aiState = 'push';
+        if (h.isPlayer) showBanner('你已复活！', 1400);
+      }
+      return;
+    }
+
+    // 回城引导
+    if (h.recalling > 0) {
+      h.recalling -= dt;
+      h.vx = 0; h.vy = 0;
+      if (h.recalling <= 0) {
+        const blue = h.team === 'blue';
+        h.x = blue ? 100 : 900;
+        h.y = blue ? 900 : 100;
+        h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.55);
+        h.recallCd = 12;
+        addEffect('ring', { x: h.x, y: h.y, r: 10, maxR: 70, color: '#7ff0ff' });
+        if (h.isPlayer) showBanner('回城成功', 1200);
+      }
+      return;
+    }
+
+    // 被动经济成长
+    addGold(h, dt * (h.isPlayer ? 5 : 4));
+
+    if (h.isPlayer) {
+      // 玩家移动
+      const mag = Math.hypot(moveInput.x, moveInput.y);
+      if (mag > 0.08) {
+        h.vx = (moveInput.x / Math.max(1, mag)) * h.speed;
+        h.vy = (moveInput.y / Math.max(1, mag)) * h.speed;
+        h.facing = Math.atan2(h.vy, h.vx);
+        h.x += h.vx * dt;
+        h.y += h.vy * dt;
+        h.x = Math.max(36, Math.min(WORLD_W - 36, h.x));
+        h.y = Math.max(36, Math.min(WORLD_H - 36, h.y));
+      } else {
+        h.vx = 0; h.vy = 0;
+      }
+
+      // 自动普攻
+      const target = pickHeroAutoTarget(h);
+      if (target && h.atkCooldown <= 0) {
+        performHeroAttack(h, target);
+      }
+    } else {
+      updateHeroAI(h, dt);
+    }
+  }
+
+  function getLanePushPoint(h) {
+    const path = LANES[h.lane];
+    const blue = h.team === 'blue';
+    const enemyTeam = blue ? 'red' : 'blue';
+
+    // 找该路最靠前可攻击的敌方建筑
+    const outer = state.entities.find(e =>
+      e.kind === 'tower' && e.team === enemyTeam && e.lane === h.lane && e.tier === 0 && e.alive
+    );
+    const inner = state.entities.find(e =>
+      e.kind === 'tower' && e.team === enemyTeam && e.lane === h.lane && e.tier === 1 && e.alive
+    );
+    const crystal = state.entities.find(e => e.kind === 'crystal' && e.team === enemyTeam && e.alive);
+
+    let target = null;
+    if (outer && !isInvulnerable(outer)) target = outer;
+    else if (inner && !isInvulnerable(inner)) target = inner;
+    else if (crystal && !isInvulnerable(crystal)) target = crystal;
+
+    if (target) return target;
+
+    // 建筑都无敌或已拆完，沿路径前进
+    return path[Math.min(path.length - 1, Math.max(0, h.wpIndex))];
+  }
+
+  function updateHeroAI(h, dt) {
+    const blue = h.team === 'blue';
+    const enemyTeam = blue ? 'red' : 'blue';
+
+    // 低血量撤退
+    if (h.aiState === 'push' && h.hp < h.maxHp * 0.28) {
+      h.aiState = 'retreat';
+    }
+
+    if (h.aiState === 'retreat') {
+      const bx = blue ? 100 : 900;
+      const by = blue ? 900 : 100;
+      const d = Math.hypot(bx - h.x, by - h.y);
+      if (d < 100) {
+        h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.28 * dt);
+        h.vx = 0; h.vy = 0;
+        if (h.hp >= h.maxHp * 0.88) h.aiState = 'push';
+      } else {
+        const ang = Math.atan2(by - h.y, bx - h.x);
+        h.x += Math.cos(ang) * h.speed * 0.92 * dt;
+        h.y += Math.sin(ang) * h.speed * 0.92 * dt;
+        h.facing = ang;
+      }
+      return;
+    }
+
+    // 推线/交战
+    const nearbyEnemy = findEnemyTargets(h, h.range + 20);
+    let target = null;
+    if (nearbyEnemy.length) {
+      const heroes = nearbyEnemy.filter(e => e.kind === 'hero');
+      if (heroes.length) {
+        heroes.sort((a, b) => dist(h, a) - dist(h, b));
+        target = heroes[0];
+      } else {
+        const minions = nearbyEnemy.filter(e => e.kind === 'minion');
+        if (minions.length) {
+          minions.sort((a, b) => dist(h, a) - dist(h, b));
+          target = minions[0];
+        } else {
+          target = nearbyEnemy[0];
+        }
+      }
+    }
+
+    // AI 技能释放
+    if (h.skillCd <= 0) {
+      const skillRange = h.tplKey === 'warrior' ? 140 : 320;
+      const potential = state.entities.filter(e =>
+        e.alive && e.team === enemyTeam && !isInvulnerable(e) && dist(h, e) <= skillRange
+      );
+      if (potential.length) {
+        castSkillForHero(h, potential[0]);
+      }
+    }
+
+    if (target) {
+      if (h.atkCooldown <= 0) performHeroAttack(h, target);
+      // 保持合适距离
+      const d = dist(h, target);
+      if (h.range > 140) {
+        if (d < 100) {
+          const ang = Math.atan2(h.y - target.y, h.x - target.x);
+          h.x += Math.cos(ang) * h.speed * 0.6 * dt;
+          h.y += Math.sin(ang) * h.speed * 0.6 * dt;
+        }
+      } else {
+        if (d > h.range * 0.7) {
+          const ang = Math.atan2(target.y - h.y, target.x - h.x);
+          h.x += Math.cos(ang) * h.speed * 0.75 * dt;
+          h.y += Math.sin(ang) * h.speed * 0.75 * dt;
+        }
+      }
+    } else {
+      const goal = getLanePushPoint(h);
+      const d = Math.hypot(goal.x - h.x, goal.y - h.y);
+      const stopDist = goal.kind === 'tower' || goal.kind === 'crystal' ? h.range * 0.82 : 20;
+      if (d > stopDist) {
+        const ang = Math.atan2(goal.y - h.y, goal.x - h.x);
+        h.x += Math.cos(ang) * h.speed * 0.88 * dt;
+        h.y += Math.sin(ang) * h.speed * 0.88 * dt;
+        h.facing = ang;
+      }
+      // 如果目标建筑在射程内则攻击
+      const bTarget = findEnemyTargets(h, h.range).find(e => e.kind === 'tower' || e.kind === 'crystal');
+      if (bTarget && h.atkCooldown <= 0) performHeroAttack(h, bTarget);
+    }
+  }
+
+  function updateMinion(m, dt) {
+    m.atkCooldown = Math.max(0, m.atkCooldown - dt);
+    if (!m.alive) return;
+
+    // 小兵索敌
+    let target = null;
+    let bestDist = 155;
+    for (const e of state.entities) {
+      if (!e.alive || e.team === m.team) continue;
+      if (isInvulnerable(e) && (e.kind === 'tower' || e.kind === 'crystal')) continue;
+      const d = Math.hypot(e.x - m.x, e.y - m.y);
+      // 小兵优先打小兵，其次英雄，最后建筑
+      let priority = 0;
+      if (e.kind === 'minion') priority = -80;
+      else if (e.kind === 'hero') priority = -30;
+      const score = d + priority;
+      if (d <= 165 && score < bestDist + priority) {
+        bestDist = d;
+        target = e;
+      }
+    }
+
+    if (target) {
+      m.facing = Math.atan2(target.y - m.y, target.x - m.x);
+      if (m.atkCooldown <= 0) {
+        m.atkCooldown = 1 / m.atkSpeed;
+        if (m.isRanged) {
+          state.projectiles.push({
+            x: m.x, y: m.y,
+            vx: Math.cos(m.facing) * 520,
+            vy: Math.sin(m.facing) * 520,
+            target, source: m, team: m.team,
+            damage: m.atk, color: m.team === 'blue' ? '#6bb6ff' : '#ff7676',
+            radius: 4, life: 1.0, pierce: false, hitSet: null
+          });
+        } else {
+          dealDamage(m, target, m.atk);
+        }
+      }
+      return;
+    }
+
+    // 沿分路前进
+    const path = LANES[m.lane];
+    const wp = path[m.wpIndex];
+    if (!wp) return;
+    const tx = wp.x + m.offsetX;
+    const ty = wp.y + m.offsetY;
+    const d = Math.hypot(tx - m.x, ty - m.y);
+    if (d < 26) {
+      m.wpIndex += m.dir;
+      if (m.wpIndex < 0) m.wpIndex = 0;
+      if (m.wpIndex >= path.length) m.wpIndex = path.length - 1;
+    } else {
+      const ang = Math.atan2(ty - m.y, tx - m.x);
+      m.x += Math.cos(ang) * m.speed * dt;
+      m.y += Math.sin(ang) * m.speed * dt;
+      m.facing = ang;
+    }
+  }
+
+  function updateStructure(s, dt) {
+    s.atkCooldown = Math.max(0, s.atkCooldown - dt);
+    if (!s.alive) return;
+
+    const enemyTeam = s.team === 'blue' ? 'red' : 'blue';
+    const candidates = state.entities.filter(e => {
+      if (!e.alive || e.team !== enemyTeam) return false;
+      return Math.hypot(e.x - s.x, e.y - s.y) <= s.range + (e.radius || 0);
+    });
+
+    if (!candidates.length) return;
+
+    // 防御塔优先小兵，其次英雄
+    candidates.sort((a, b) => {
+      const pa = a.kind === 'minion' ? 0 : a.kind === 'hero' ? 1 : 2;
+      const pb = b.kind === 'minion' ? 0 : b.kind === 'hero' ? 1 : 2;
+      if (pa !== pb) return pa - pb;
+      return dist(s, a) - dist(s, b);
+    });
+
+    const target = candidates[0];
+    if (s.atkCooldown <= 0) {
+      s.atkCooldown = 1 / s.atkSpeed;
+      const ang = Math.atan2(target.y - s.y, target.x - s.x);
+      state.projectiles.push({
+        x: s.x + Math.cos(ang) * 18,
+        y: s.y + Math.sin(ang) * 18,
+        vx: Math.cos(ang) * 620,
+        vy: Math.sin(ang) * 620,
+        target, source: s, team: s.team,
+        damage: s.atk,
+        color: s.team === 'blue' ? '#5ab8ff' : '#ff5c5c',
+        radius: 6, life: 1.2, pierce: false, hitSet: null
+      });
+    }
+  }
+
+  // ================= HUD 更新 =================
+  function updateHUD() {
+    const p = state.player;
+    const mins = Math.floor(state.time / 60);
+    const secs = Math.floor(state.time % 60);
+    document.getElementById('hud-time').textContent =
+      `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    if (p) {
+      document.getElementById('hud-gold').textContent = Math.floor(p.gold);
+      document.getElementById('hud-level').textContent = p.level;
+      const blueTowers = state.entities.filter(e => e.kind === 'tower' && e.team === 'blue' && e.alive).length;
+      const redTowers = state.entities.filter(e => e.kind === 'tower' && e.team === 'red' && e.alive).length;
+      document.getElementById('hud-blue-towers').textContent = blueTowers;
+      document.getElementById('hud-red-towers').textContent = redTowers;
+
+      // 阵亡提示
+      if (!p.alive) {
+        deathTip.style.display = 'block';
+        deathTip.textContent = `已阵亡，复活倒计时 ${Math.max(0, p.respawnTimer).toFixed(1)}s`;
+      } else {
+        deathTip.style.display = 'none';
+      }
+
+      // 技能/回城冷却 UI
+      const setCd = (ring, txt, cd, maxCd) => {
+        if (cd > 0.05) {
+          const pct = Math.min(100, (cd / maxCd) * 100);
+          ring.style.setProperty('--pct', pct + '%');
+          txt.classList.remove('hidden');
+          txt.textContent = cd >= 1 ? cd.toFixed(0) : cd.toFixed(1);
+        } else {
+          ring.style.setProperty('--pct', '0%');
+          txt.classList.add('hidden');
+        }
+      };
+      setCd(skillRing, skillCdEl, p.skillCd, p.skillMaxCd);
+      setCd(recallRing, recallCdEl, p.recallCd, 12);
+    }
+  }
+
+  // ================= 渲染 =================
+  function render() {
+    const dpr = canvas.width / (canvas.clientWidth || 1);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.save();
+    const shakeX = (Math.random() - 0.5) * state.shake;
+    const shakeY = (Math.random() - 0.5) * state.shake;
+    ctx.translate(canvas._ox + shakeX, canvas._oy + shakeY);
+    ctx.scale(canvas._scale, canvas._scale);
+
+    drawMap();
+    drawEntities();
+    drawProjectiles();
+    drawEffects();
+    drawParticles();
+
+    ctx.restore();
+
+    drawMinimap();
+  }
+
+  function drawMap() {
+    // 背景
+    const bg = ctx.createLinearGradient(0, 0, WORLD_W, WORLD_H);
+    bg.addColorStop(0, '#081420');
+    bg.addColorStop(0.5, '#0c1a18');
+    bg.addColorStop(1, '#1a0d14');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // 装饰网格
+    ctx.strokeStyle = 'rgba(255,255,255,0.025)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= WORLD_W; i += 100) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, WORLD_H); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(WORLD_W, i); ctx.stroke();
+    }
+
+    // 三路通道
+    for (const key of ['top', 'mid', 'bot']) {
+      const path = LANES[key];
+      ctx.save();
+      ctx.strokeStyle = 'rgba(130, 190, 255, 0.13)';
+      ctx.lineWidth = 76;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(path[0].x, path[0].y);
+      for (let i = 1; i < path.length; i++) ctx.lineTo(path[i].x, path[i].y);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(160, 220, 255, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 12]);
+      ctx.beginPath();
+      ctx.moveTo(path[0].x, path[0].y);
+      for (let i = 1; i < path.length; i++) ctx.lineTo(path[i].x, path[i].y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 基地光圈
+    drawBaseGlow(100, 900, '#38bdf8');
+    drawBaseGlow(900, 100, '#ef4444');
+  }
+
+  function drawBaseGlow(x, y, color) {
+    const g = ctx.createRadialGradient(x, y, 10, x, y, 130);
+    g.addColorStop(0, color + '55');
+    g.addColorStop(1, 'transparent');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, 130, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawEntities() {
+    // 先画建筑和小兵，再画英雄，确保英雄在最上层
+    const order = { tower: 0, crystal: 1, minion: 2, hero: 3 };
+    const sorted = [...state.entities].sort((a, b) => (order[a.kind] || 0) - (order[b.kind] || 0));
+
+    for (const e of sorted) {
+      if (!e.alive && e.kind !== 'tower' && e.kind !== 'crystal') continue;
+      if (e.kind === 'tower') drawTower(e);
+      else if (e.kind === 'crystal') drawCrystal(e);
+      else if (e.kind === 'minion') drawMinion(e);
+      else if (e.kind === 'hero') drawHero(e);
+    }
+  }
+
+  function drawHealthBar(x, y, w, h, ratio, color, bg = 'rgba(0,0,0,0.65)') {
+    ctx.fillStyle = bg;
+    ctx.fillRect(x - w / 2, y, w, h);
+    ctx.fillStyle = color;
+    ctx.fillRect(x - w / 2, y, w * Math.max(0, Math.min(1, ratio)), h);
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - w / 2, y, w, h);
+  }
+
+  function drawTower(t) {
+    const color = t.team === 'blue' ? '#38bdf8' : '#ef4444';
+    if (!t.alive) {
+      // 废墟
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = '#333';
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+    const invuln = isInvulnerable(t);
+
+    // 攻击范围提示（非常淡）
+    ctx.save();
+    ctx.strokeStyle = color + '16';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, t.range, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // 塔身
+    ctx.save();
+    ctx.shadowColor = color;
+    ctx.shadowBlur = invuln ? 8 : 18;
+    const g = ctx.createRadialGradient(t.x - 6, t.y - 8, 4, t.x, t.y, 28);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.35, color);
+    g.addColorStop(1, '#0a1018');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 外环
+    ctx.strokeStyle = invuln ? '#ffd166' : '#e8f6ff';
+    ctx.lineWidth = invuln ? 3 : 2;
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, 25, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // 无敌盾标志
+    if (invuln) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 209, 102, 0.18)';
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, 31, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffe9ad';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('无敌', t.x, t.y - 34);
+      ctx.restore();
+    }
+
+    // 血条
+    drawHealthBar(t.x, t.y - 44, 48, 5, t.hp / t.maxHp, color);
+  }
+
+  function drawCrystal(c) {
+    const color = c.team === 'blue' ? '#38bdf8' : '#ef4444';
+    if (!c.alive) return;
+    const invuln = isInvulnerable(c);
+
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 28;
+
+    // 菱形水晶
+    ctx.rotate(state.time * 0.6);
+    const g = ctx.createLinearGradient(-30, -30, 30, 30);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.5, color);
+    g.addColorStop(1, '#101824');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(0, -34);
+    ctx.lineTo(26, 0);
+    ctx.lineTo(0, 34);
+    ctx.lineTo(-26, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = invuln ? '#ffd166' : '#eef9ff';
+    ctx.lineWidth = invuln ? 4 : 2;
+    ctx.stroke();
+    ctx.restore();
+
+    if (invuln) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 209, 102, 0.15)';
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, 46, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffe9ad';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('水晶无敌', c.x, c.y - 54);
+      ctx.restore();
+    }
+
+    drawHealthBar(c.x, c.y - 62, 82, 7, c.hp / c.maxHp, color);
+  }
+
+  function drawMinion(m) {
+    if (!m.alive) return;
+    const color = m.team === 'blue' ? '#5cb8ff' : '#ff6b6b';
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+    drawHealthBar(m.x, m.y - 16, 22, 3, m.hp / m.maxHp, color);
+  }
+
+  function drawHero(h) {
+    if (!h.alive) return;
+    const teamColor = h.team === 'blue' ? '#38bdf8' : '#ef4444';
+
+    // 玩家高亮光圈
+    if (h.isPlayer) {
+      ctx.save();
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 3;
+      ctx.shadowColor = '#ffd166';
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, 25 + Math.sin(state.time * 6) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 英雄主体
+    ctx.save();
+    ctx.fillStyle = h.color || teamColor;
+    ctx.shadowColor = teamColor;
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 朝向指针
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    const a = h.facing;
+    ctx.moveTo(h.x + Math.cos(a) * 20, h.y + Math.sin(a) * 20);
+    ctx.lineTo(h.x + Math.cos(a + 2.5) * 12, h.y + Math.sin(a + 2.5) * 12);
+    ctx.lineTo(h.x + Math.cos(a - 2.5) * 12, h.y + Math.sin(a - 2.5) * 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 名字与等级
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillStyle = h.isPlayer ? '#ffe394' : (h.team === 'blue' ? '#bfe6ff' : '#ffc0c0');
+    ctx.fillText(`${h.isPlayer ? '你·' : ''}${h.name} Lv.${h.level}`, h.x, h.y - 28);
+    ctx.restore();
+
+    // 血条
+    drawHealthBar(h.x, h.y - 23, 42, 5, h.hp / h.maxHp, teamColor);
+
+    // 回城引导条
+    if (h.recalling > 0) {
+      drawHealthBar(h.x, h.y + 24, 36, 4, 1 - h.recalling / 1.2, '#7ff0ff');
+    }
+  }
+
+  function drawProjectiles() {
+    for (const pr of state.projectiles) {
+      ctx.save();
+      ctx.fillStyle = pr.color;
+      ctx.shadowColor = pr.color;
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2);
+      ctx.fill();
+      if (pr.pierce) {
+        // 穿透箭拖尾
+        ctx.strokeStyle = pr.color;
+        ctx.lineWidth = 6;
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.moveTo(pr.x, pr.y);
+        ctx.lineTo(pr.x - pr.vx * 0.04, pr.y - pr.vy * 0.04);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawEffects() {
+    for (const fx of state.effects) {
+      const alpha = Math.max(0, fx.life / fx.maxLife);
+      if (fx.type === 'ring' || fx.type === 'aoe') {
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.85;
+        ctx.strokeStyle = fx.color;
+        ctx.shadowColor = fx.color;
+        ctx.shadowBlur = 16;
+        ctx.lineWidth = fx.type === 'aoe' ? 4 : 2.5;
+        ctx.beginPath();
+        ctx.arc(fx.x, fx.y, fx.r, 0, Math.PI * 2);
+        ctx.stroke();
+        if (fx.type === 'aoe') {
+          ctx.fillStyle = fx.color + '22';
+          ctx.beginPath();
+          ctx.arc(fx.x, fx.y, fx.maxR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      } else if (fx.type === 'slash') {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = fx.color;
+        ctx.shadowColor = fx.color;
+        ctx.shadowBlur = 12;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(fx.x, fx.y, 22, -0.9, 0.9);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawParticles() {
+    for (const pt of state.particles) {
+      const alpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawMinimap() {
+    const W = miniCanvas.width;
+    const scale = W / WORLD_W;
+    miniCtx.clearRect(0, 0, W, W);
+    miniCtx.fillStyle = 'rgba(6, 12, 20, 0.92)';
+    miniCtx.fillRect(0, 0, W, W);
+
+    // 分路
+    for (const key of ['top', 'mid', 'bot']) {
+      const path = LANES[key];
+      miniCtx.strokeStyle = 'rgba(120,190,255,0.28)';
+      miniCtx.lineWidth = 3;
+      miniCtx.beginPath();
+      miniCtx.moveTo(path[0].x * scale, path[0].y * scale);
+      for (let i = 1; i < path.length; i++) {
+        miniCtx.lineTo(path[i].x * scale, path[i].y * scale);
+      }
+      miniCtx.stroke();
+    }
+
+    // 实体
+    for (const e of state.entities) {
+      if (!e.alive) continue;
+      const px = e.x * scale;
+      const py = e.y * scale;
+      const color = e.team === 'blue' ? '#38bdf8' : '#ef4444';
+
+      if (e.kind === 'tower' || e.kind === 'crystal') {
+        miniCtx.fillStyle = isInvulnerable(e) ? '#ffd166' : color;
+        miniCtx.beginPath();
+        miniCtx.arc(px, py, e.kind === 'crystal' ? 4 : 2.5, 0, Math.PI * 2);
+        miniCtx.fill();
+      } else if (e.kind === 'minion') {
+        miniCtx.fillStyle = color + 'aa';
+        miniCtx.fillRect(px - 1, py - 1, 2, 2);
+      } else if (e.kind === 'hero') {
+        miniCtx.fillStyle = e.isPlayer ? '#ffd166' : color;
+        miniCtx.beginPath();
+        miniCtx.arc(px, py, e.isPlayer ? 4 : 3, 0, Math.PI * 2);
+        miniCtx.fill();
+      }
+    }
+  }
+
+  // ================= 主循环 =================
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.033, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // 初始
+  resize();
+  updateSkillButtonLabel(state.selectedHero);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html><!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>王者峡谷 · 精简MOBA</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #060a10; color: #e8eef8;
+    font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  #app {
+    width: 100vw; height: 100vh;
+    display: flex; flex-direction: column;
+    background: #060a10;
+  }
+  #stage-wrap {
+    flex: 1; position: relative; overflow: hidden;
+    background: radial-gradient(circle at 50% 50%, #0d1726 0%, #05080d 100%);
+  }
+  canvas#game {
+    width: 100%; height: 100%; display: block;
+  }
+  /* 顶部状态栏 */
+  #top-hud {
+    position: absolute; top: 8px; left: 10px;
+    display: flex; flex-wrap: wrap; gap: 8px;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .hud-pill {
+    background: rgba(8, 14, 24, 0.78);
+    border: 1px solid rgba(120, 190, 255, 0.22);
+    border-radius: 10px;
+    padding: 5px 10px;
+    font-size: 11px; color: #cfe2ff;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.35);
+  }
+  .hud-pill b { color: #ffd166; }
+  /* 小地图 */
+  #minimap {
+    position: absolute; top: 8px; right: 10px;
+    width: 138px; height: 138px;
+    border-radius: 10px;
+    border: 1px solid rgba(120, 190, 255, 0.35);
+    background: rgba(6, 12, 20, 0.85);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    z-index: 5;
+  }
+  /* 击杀播报 */
+  #banner {
+    position: absolute; top: 12px; left: 50%;
+    transform: translateX(-50%);
+    background: linear-gradient(90deg, rgba(20,30,50,0.9), rgba(60,30,20,0.9), rgba(20,30,50,0.9));
+    border: 1px solid rgba(255, 209, 102, 0.65);
+    color: #fff2c6;
+    padding: 7px 20px;
+    border-radius: 999px;
+    font-size: 14px; font-weight: 700;
+    letter-spacing: 1px;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.25s;
+    pointer-events: none;
+    z-index: 8;
+    box-shadow: 0 0 20px rgba(255, 180, 60, 0.25);
+  }
+  #banner.show { opacity: 1; }
+  /* 阵亡提示 */
+  #death-tip {
+    position: absolute; left: 50%; bottom: 18px;
+    transform: translateX(-50%);
+    background: rgba(30, 8, 8, 0.85);
+    border: 1px solid rgba(255, 90, 90, 0.55);
+    color: #ffb3b3;
+    padding: 8px 18px;
+    border-radius: 10px;
+    font-size: 14px; font-weight: 700;
+    display: none;
+    z-index: 6;
+  }
+  /* 底部操作栏 */
+  #controls {
+    height: 96px;
+    padding: 8px 12px 10px;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    background: rgba(5, 9, 15, 0.92);
+    border-top: 1px solid rgba(120, 200, 255, 0.14);
+    z-index: 5;
+  }
+  #joystick-zone {
+    position: relative;
+    flex: 1;
+    max-width: 260px;
+    height: 78px;
+    border-radius: 14px;
+    background: rgba(255,255,255,0.025);
+    border: 1px dashed rgba(120, 200, 255, 0.18);
+    overflow: hidden;
+    touch-action: none;
+    flex-shrink: 0;
+  }
+  .zone-hint {
+    position: absolute; bottom: 3px; left: 0; right: 0;
+    text-align: center; font-size: 9px; color: rgba(150,190,230,0.35);
+    pointer-events: none;
+  }
+  #joystick {
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 66px; height: 66px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    opacity: 0.72;
+    transition: left 0.12s ease-out, top 0.12s ease-out, opacity 0.12s;
+  }
+  #joystick.active { opacity: 1; transition: none; }
+  .joy-base {
+    position: relative;
+    width: 66px; height: 66px; border-radius: 50%;
+    background: radial-gradient(circle at 50% 42%, rgba(44,72,112,0.92), rgba(10,16,28,0.96));
+    border: 1px solid rgba(130,200,255,0.4);
+    box-shadow: inset 0 4px 10px rgba(0,0,0,0.65);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .joy-knob {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #d4f6ff, #3898ff 58%, #11499c);
+    border: 1px solid rgba(230,250,255,0.85);
+    box-shadow: 0 0 12px rgba(80,190,255,0.68);
+  }
+  .right-actions {
+    display: flex; align-items: center; gap: 12px;
+  }
+  .action-btn {
+    border: 1px solid rgba(140,200,255,0.3);
+    color: #eef6ff;
+    border-radius: 50%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; position: relative; overflow: hidden;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.15);
+    touch-action: none;
+    transition: transform 0.08s, filter 0.12s;
+  }
+  .action-btn:active { transform: scale(0.93); filter: brightness(1.2); }
+  .skill-main {
+    width: 72px; height: 72px;
+    background: radial-gradient(circle at 35% 30%, #ffe28a, #c96f14 62%, #4b1c04);
+    border-color: rgba(255,230,150,0.75);
+    font-size: 13px; font-weight: 800;
+  }
+  .skill-main .sub { font-size: 10px; font-weight: 600; opacity: 0.9; margin-top: 2px; }
+  .recall-btn {
+    width: 54px; height: 54px;
+    background: radial-gradient(circle at 35% 30%, #8ff7ee, #0e7c8a 65%, #043542);
+    border-color: rgba(160,255,245,0.65);
+    font-size: 12px; font-weight: 700;
+  }
+  .cd-ring {
+    position: absolute; inset: 0; border-radius: 50%;
+    background: conic-gradient(rgba(3,6,12,0.84) var(--pct, 0%), transparent 0);
+    pointer-events: none;
+  }
+  .cd-text {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; font-weight: 800; color: #fff;
+    text-shadow: 0 1px 4px #000; pointer-events: none;
+  }
+  .hidden { display: none !important; }
+
+  /* 开始菜单 */
+  #menu-overlay, #result-overlay {
+    position: absolute; inset: 0; z-index: 20;
+    background: rgba(4, 8, 14, 0.92);
+    backdrop-filter: blur(5px);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 16px;
+    overflow-y: auto;
+  }
+  #menu-overlay.hidden, #result-overlay.hidden { display: none; }
+  .menu-title {
+    font-size: 28px; font-weight: 800; letter-spacing: 4px;
+    color: #ffd166; margin-bottom: 4px;
+    text-shadow: 0 0 20px rgba(255,209,102,0.4);
+  }
+  .menu-sub { font-size: 12px; color: #8fa5c0; margin-bottom: 18px; }
+  .section-label {
+    align-self: flex-start; max-width: 720px; width: 100%; margin: 0 auto 8px;
+    font-size: 13px; color: #9fc3ef; letter-spacing: 1px;
+  }
+  .menu-inner { width: 100%; max-width: 720px; }
+  .lane-row, .hero-row {
+    display: grid; gap: 10px; margin-bottom: 16px;
+  }
+  .lane-row { grid-template-columns: repeat(3, 1fr); }
+  .hero-row { grid-template-columns: repeat(3, 1fr); }
+  .pick-btn {
+    background: linear-gradient(160deg, rgba(28,40,62,0.9), rgba(12,18,28,0.95));
+    border: 1px solid rgba(120,180,255,0.24);
+    border-radius: 12px;
+    padding: 12px 10px;
+    color: #dbe9ff;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.15s;
+  }
+  .pick-btn:hover { border-color: rgba(140,210,255,0.6); }
+  .pick-btn.selected {
+    border-color: #ffd166;
+    background: linear-gradient(160deg, rgba(70,52,18,0.92), rgba(24,18,8,0.96));
+    box-shadow: 0 0 18px rgba(255,209,102,0.3);
+  }
+  .pick-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; color: #fff; }
+  .pick-desc { font-size: 11px; color: #9bb0ca; line-height: 1.4; }
+  .start-btn {
+    width: 100%; margin-top: 8px;
+    padding: 14px;
+    border: none; border-radius: 12px;
+    background: linear-gradient(135deg, #ffd166, #ff8a3c);
+    color: #1a1204; font-size: 17px; font-weight: 800; letter-spacing: 2px;
+    cursor: pointer;
+    box-shadow: 0 6px 24px rgba(255, 170, 60, 0.35);
+  }
+  .result-stats {
+    margin: 14px 0 20px; font-size: 14px; color: #b9c8dc; text-align: center; line-height: 1.8;
+  }
+  @media (max-width: 640px) {
+    #minimap { width: 106px; height: 106px; }
+    .menu-title { font-size: 22px; }
+    .pick-title { font-size: 13px; }
+    .pick-desc { font-size: 10px; }
+    .skill-main { width: 64px; height: 64px; font-size: 12px; }
+    .recall-btn { width: 48px; height: 48px; font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage-wrap">
+    <canvas id="game"></canvas>
+
+    <div id="top-hud">
+      <div class="hud-pill">时间 <b id="hud-time">00:00</b></div>
+      <div class="hud-pill">经济 <b id="hud-gold">0</b></div>
+      <div class="hud-pill">等级 <b id="hud-level">1</b></div>
+      <div class="hud-pill">蓝塔 <b id="hud-blue-towers">6</b> / 红塔 <b id="hud-red-towers">6</b></div>
+    </div>
+
+    <canvas id="minimap" width="160" height="160"></canvas>
+    <div id="banner"></div>
+    <div id="death-tip"></div>
+
+    <!-- 开始菜单 -->
+    <div id="menu-overlay">
+      <div class="menu-inner">
+        <div class="menu-title">王者峡谷 · 精简MOBA</div>
+        <div class="menu-sub">5v5 三路推塔 · 率先摧毁敌方水晶获胜</div>
+
+        <div class="section-label">1. 选择你的分路</div>
+        <div class="lane-row" id="lane-row">
+          <button class="pick-btn selected" data-lane="top">
+            <div class="pick-title">上路</div>
+            <div class="pick-desc">抗压推进，适合稳健带线</div>
+          </button>
+          <button class="pick-btn" data-lane="mid">
+            <div class="pick-title">中路</div>
+            <div class="pick-desc">核心交战，节奏最快</div>
+          </button>
+          <button class="pick-btn" data-lane="bot">
+            <div class="pick-title">下路</div>
+            <div class="pick-desc">发育推塔，双人配合</div>
+          </button>
+        </div>
+
+        <div class="section-label">2. 选择你的英雄</div>
+        <div class="hero-row" id="hero-row">
+          <button class="pick-btn selected" data-hero="warrior">
+            <div class="pick-title">破军战士</div>
+            <div class="pick-desc">近战高血 · 技能：旋风斩（范围伤害+回血）</div>
+          </button>
+          <button class="pick-btn" data-hero="archer">
+            <div class="pick-title">流光射手</div>
+            <div class="pick-desc">远程高速 · 技能：穿云箭（穿透高伤）</div>
+          </button>
+          <button class="pick-btn" data-hero="mage">
+            <div class="pick-title">星陨法师</div>
+            <div class="pick-desc">范围爆发 · 技能：星陨术（范围轰炸）</div>
+          </button>
+        </div>
+
+        <button class="start-btn" id="start-btn">进入峡谷</button>
+      </div>
+    </div>
+
+    <!-- 结算 -->
+    <div id="result-overlay" class="hidden">
+      <div class="menu-title" id="result-title">胜利</div>
+      <div class="menu-sub" id="result-sub">敌方水晶已被摧毁</div>
+      <div class="result-stats" id="result-stats"></div>
+      <button class="start-btn" id="restart-btn" style="max-width:300px;">再来一局</button>
+    </div>
+  </div>
+
+  <div id="controls">
+    <div id="joystick-zone">
+      <div id="joystick">
+        <div class="joy-base">
+          <div class="joy-knob" id="joy-knob"></div>
+        </div>
+      </div>
+      <div class="zone-hint">按住拖动移动</div>
+    </div>
+    <div class="right-actions">
+      <button class="action-btn recall-btn" id="recall-btn">
+        <span>回城</span>
+        <div class="cd-ring" id="recall-ring"></div>
+        <div class="cd-text hidden" id="recall-cd"></div>
+      </button>
+      <button class="action-btn skill-main" id="skill-btn">
+        <span id="skill-name">技能</span>
+        <span class="sub" id="skill-sub">旋风斩</span>
+        <div class="cd-ring" id="skill-ring"></div>
+        <div class="cd-text hidden" id="skill-cd"></div>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const miniCanvas = document.getElementById('minimap');
+  const miniCtx = miniCanvas.getContext('2d');
+
+  const WORLD_W = 1000;
+  const WORLD_H = 1000;
+
+  // 三条分路路径（蓝方基地 100,900 -> 红方基地 900,100）
+  const LANES = {
+    top: [
+      { x: 100, y: 900 },
+      { x: 100, y: 520 },
+      { x: 100, y: 130 },
+      { x: 500, y: 130 },
+      { x: 900, y: 100 }
+    ],
+    mid: [
+      { x: 100, y: 900 },
+      { x: 500, y: 500 },
+      { x: 900, y: 100 }
+    ],
+    bot: [
+      { x: 100, y: 900 },
+      { x: 480, y: 900 },
+      { x: 900, y: 900 },
+      { x: 900, y: 480 },
+      { x: 900, y: 100 }
+    ]
+  };
+
+  const LANE_NAMES = { top: '上路', mid: '中路', bot: '下路' };
+
+  const HERO_TEMPLATES = {
+    warrior: {
+      name: '破军战士', hp: 880, atk: 54, range: 96, atkSpeed: 1.15, speed: 228,
+      skill: '旋风斩', skillCd: 5.2, color: '#4fa8ff'
+    },
+    archer: {
+      name: '流光射手', hp: 620, atk: 64, range: 230, atkSpeed: 1.35, speed: 236,
+      skill: '穿云箭', skillCd: 5.0, color: '#4de3b0'
+    },
+    mage: {
+      name: '星陨法师', hp: 640, atk: 68, range: 215, atkSpeed: 1.08, speed: 222,
+      skill: '星陨术', skillCd: 5.6, color: '#b37aff'
+    }
+  };
+
+  const TOWER_DEFS = [
+    // 蓝方
+    { team: 'blue', lane: 'top', tier: 0, x: 100, y: 520 },
+    { team: 'blue', lane: 'top', tier: 1, x: 100, y: 270 },
+    { team: 'blue', lane: 'mid', tier: 0, x: 380, y: 620 },
+    { team: 'blue', lane: 'mid', tier: 1, x: 255, y: 745 },
+    { team: 'blue', lane: 'bot', tier: 0, x: 480, y: 900 },
+    { team: 'blue', lane: 'bot', tier: 1, x: 730, y: 900 },
+    // 红方
+    { team: 'red', lane: 'top', tier: 0, x: 480, y: 130 },
+    { team: 'red', lane: 'top', tier: 1, x: 730, y: 130 },
+    { team: 'red', lane: 'mid', tier: 0, x: 620, y: 380 },
+    { team: 'red', lane: 'mid', tier: 1, x: 745, y: 255 },
+    { team: 'red', lane: 'bot', tier: 0, x: 900, y: 520 },
+    { team: 'red', lane: 'bot', tier: 1, x: 900, y: 270 }
+  ];
+
+  let uid = 0;
+
+  function resize() {
+    const wrap = document.getElementById('stage-wrap');
+    const rect = wrap.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+    canvas._scale = Math.min(canvas.width / WORLD_W, canvas.height / WORLD_H);
+    canvas._ox = (canvas.width - WORLD_W * canvas._scale) / 2;
+    canvas._oy = (canvas.height - WORLD_H * canvas._scale) / 2;
+  }
+  window.addEventListener('resize', resize);
+
+  const state = {
+    phase: 'menu', // menu | playing | ended
+    time: 0,
+    waveTimer: 1.5,
+    selectedLane: 'top',
+    selectedHero: 'warrior',
+    player: null,
+    entities: [],
+    projectiles: [],
+    effects: [],
+    particles: [],
+    firstBlood: false,
+    bannerTimer: 0,
+    winner: null,
+    blueInnerDestroyed: 0,
+    redInnerDestroyed: 0,
+    shake: 0
+  };
+
+  // 输入
+  const moveInput = { x: 0, y: 0 };
+  const keys = { up: false, down: false, left: false, right: false };
+  let joyPointerId = null;
+
+  const joyZone = document.getElementById('joystick-zone');
+  const joyEl = document.getElementById('joystick');
+  const joyKnob = document.getElementById('joy-knob');
+
+  function resetJoystick() {
+    joyPointerId = null;
+    moveInput.x = 0;
+    moveInput.y = 0;
+    joyEl.classList.remove('active');
+    joyEl.style.left = '50%';
+    joyEl.style.top = '50%';
+    joyKnob.style.transform = 'translate(0px, 0px)';
+  }
+
+  function updateJoystick(e) {
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = e.clientX - cx;
+    let dy = e.clientY - cy;
+    const maxR = Math.min(rect.width, rect.height) * 0.32;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = dx / dist * maxR;
+      dy = dy / dist * maxR;
+    }
+    joyEl.style.left = (e.clientX - rect.left) + 'px';
+    joyEl.style.top = (e.clientY - rect.top) + 'px';
+    joyKnob.style.transform = `translate(${dx * 0.35}px, ${dy * 0.35}px)`;
+
+    const dead = 4;
+    if (dist > dead) {
+      moveInput.x = dx / maxR;
+      moveInput.y = dy / maxR;
+    } else {
+      moveInput.x = 0;
+      moveInput.y = 0;
+    }
+  }
+
+  joyZone.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (joyPointerId !== null) return;
+    joyPointerId = e.pointerId;
+    joyZone.setPointerCapture?.(e.pointerId);
+    joyEl.classList.add('active');
+    updateJoystick(e);
+  });
+  joyZone.addEventListener('pointermove', e => {
+    if (joyPointerId !== e.pointerId) return;
+    e.preventDefault();
+    updateJoystick(e);
+  });
+  function endJoy(e) {
+    if (joyPointerId !== e.pointerId) return;
+    e.preventDefault();
+    resetJoystick();
+  }
+  joyZone.addEventListener('pointerup', endJoy);
+  joyZone.addEventListener('pointercancel', endJoy);
+  joyZone.addEventListener('lostpointercapture', e => {
+    if (joyPointerId === e.pointerId) resetJoystick();
+  });
+
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (k === 'w' || k === 'arrowup') keys.up = true;
+    if (k === 's' || k === 'arrowdown') keys.down = true;
+    if (k === 'a' || k === 'arrowleft') keys.left = true;
+    if (k === 'd' || k === 'arrowright') keys.right = true;
+    if (k === 'j' && state.phase === 'playing') castPlayerSkill();
+    if (k === 'k' && state.phase === 'playing') startRecall();
+  });
+  window.addEventListener('keyup', e => {
+    const k = e.key.toLowerCase();
+    if (k === 'w' || k === 'arrowup') keys.up = false;
+    if (k === 's' || k === 'arrowdown') keys.down = false;
+    if (k === 'a' || k === 'arrowleft') keys.left = false;
+    if (k === 'd' || k === 'arrowright') keys.right = false;
+  });
+
+  // UI 引用
+  const menuOverlay = document.getElementById('menu-overlay');
+  const resultOverlay = document.getElementById('result-overlay');
+  const resultTitle = document.getElementById('result-title');
+  const resultSub = document.getElementById('result-sub');
+  const resultStats = document.getElementById('result-stats');
+  const bannerEl = document.getElementById('banner');
+  const deathTip = document.getElementById('death-tip');
+  const skillNameEl = document.getElementById('skill-name');
+  const skillSubEl = document.getElementById('skill-sub');
+  const skillRing = document.getElementById('skill-ring');
+  const skillCdEl = document.getElementById('skill-cd');
+  const recallRing = document.getElementById('recall-ring');
+  const recallCdEl = document.getElementById('recall-cd');
+
+  // 菜单选择
+  document.querySelectorAll('#lane-row .pick-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#lane-row .pick-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      state.selectedLane = btn.dataset.lane;
+    });
+  });
+  document.querySelectorAll('#hero-row .pick-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#hero-row .pick-btn').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      state.selectedHero = btn.dataset.hero;
+      updateSkillButtonLabel(state.selectedHero);
+    });
+  });
+
+  function updateSkillButtonLabel(heroKey) {
+    const tpl = HERO_TEMPLATES[heroKey];
+    skillNameEl.textContent = '技能';
+    skillSubEl.textContent = tpl.skill;
+  }
+
+  document.getElementById('start-btn').addEventListener('click', startGame);
+  document.getElementById('restart-btn').addEventListener('click', () => {
+    resultOverlay.classList.add('hidden');
+    menuOverlay.classList.remove('hidden');
+    state.phase = 'menu';
+  });
+  document.getElementById('skill-btn').addEventListener('pointerdown', e => {
+    e.preventDefault();
+    castPlayerSkill();
+  });
+  document.getElementById('recall-btn').addEventListener('pointerdown', e => {
+    e.preventDefault();
+    startRecall();
+  });
+
+  // ================= 游戏初始化 =================
+  function makeTower(def) {
+    const isInner = def.tier === 1;
+    return {
+      id: ++uid, kind: 'tower', team: def.team, lane: def.lane, tier: def.tier,
+      x: def.x, y: def.y, radius: 24,
+      maxHp: isInner ? 1700 : 1450,
+      hp: isInner ? 1700 : 1450,
+      atk: isInner ? 105 : 88,
+      range: 235, atkSpeed: 0.88, atkCooldown: 0,
+      alive: true, name: `${def.team === 'blue' ? '我方' : '敌方'}${LANE_NAMES[def.lane]}${isInner ? '高地塔' : '外塔'}`
+    };
+  }
+
+  function makeCrystal(team) {
+    const blue = team === 'blue';
+    return {
+      id: ++uid, kind: 'crystal', team,
+      x: blue ? 100 : 900,
+      y: blue ? 900 : 100,
+      radius: 36,
+      maxHp: 3200, hp: 3200,
+      atk: 130, range: 250, atkSpeed: 1.0, atkCooldown: 0,
+      alive: true, name: blue ? '我方水晶' : '敌方水晶'
+    };
+  }
+
+  function makeHero(team, tplKey, lane, isPlayer, offsetIndex) {
+    const tpl = HERO_TEMPLATES[tplKey];
+    const blue = team === 'blue';
+    const baseX = blue ? 100 : 900;
+    const baseY = blue ? 900 : 100;
+    const angle = (offsetIndex || 0) * 0.9;
+    return {
+      id: ++uid, kind: 'hero', team, lane, isPlayer,
+      tplKey, name: tpl.name,
+      x: baseX + Math.cos(angle) * 18,
+      y: baseY + Math.sin(angle) * 18,
+      vx: 0, vy: 0,
+      radius: 17,
+      level: 1, gold: 0,
+      baseHp: tpl.hp, baseAtk: tpl.atk,
+      maxHp: tpl.hp, hp: tpl.hp, atk: tpl.atk,
+      range: tpl.range, atkSpeed: tpl.atkSpeed, atkCooldown: 0,
+      speed: tpl.speed,
+      facing: blue ? -Math.PI / 4 : Math.PI * 0.75,
+      alive: true, respawnTimer: 0,
+      skillCd: 0, skillMaxCd: tpl.skillCd,
+      recallCd: 0, recalling: 0,
+      kills: 0, deaths: 0, towerKills: 0,
+      aiState: 'push',
+      wpIndex: blue ? 1 : LANES[lane].length - 2,
+      color: tpl.color
+    };
+  }
+
+  function makeMinion(team, lane, idx) {
+    const blue = team === 'blue';
+    const isRanged = idx === 2;
+    return {
+      id: ++uid, kind: 'minion', team, lane,
+      x: blue ? 108 + (idx - 1) * 14 : 892 + (idx - 1) * 14,
+      y: blue ? 892 + (idx - 1) * 6 : 108 + (idx - 1) * 6,
+      radius: isRanged ? 8 : 9,
+      hp: isRanged ? 165 : 220,
+      maxHp: isRanged ? 165 : 220,
+      atk: isRanged ? 18 : 15,
+      range: isRanged ? 155 : 82,
+      atkSpeed: 1.1, atkCooldown: 0,
+      speed: 132,
+      alive: true,
+      isRanged,
+      wpIndex: blue ? 1 : LANES[lane].length - 2,
+      dir: blue ? 1 : -1,
+      offsetX: (Math.random() - 0.5) * 26,
+      offsetY: (Math.random() - 0.5) * 26,
+      target: null
+    };
+  }
+
+  function startGame() {
+    resize();
+    state.phase = 'playing';
+    state.time = 0;
+    state.waveTimer = 1.5;
+    state.entities = [];
+    state.projectiles = [];
+    state.effects = [];
+    state.particles = [];
+    state.firstBlood = false;
+    state.winner = null;
+    state.blueInnerDestroyed = 0;
+    state.redInnerDestroyed = 0;
+    state.shake = 0;
+
+    menuOverlay.classList.add('hidden');
+    resultOverlay.classList.add('hidden');
+    resetJoystick();
+
+    // 塔与水晶
+    TOWER_DEFS.forEach(def => state.entities.push(makeTower(def)));
+    state.entities.push(makeCrystal('blue'));
+    state.entities.push(makeCrystal('red'));
+
+    // 确定双方阵容
+    const allHeroes = ['warrior', 'archer', 'mage', 'warrior', 'archer'];
+    const enemyLanes = ['top', 'top', 'mid', 'bot', 'bot'];
+    const enemyHeroes = ['warrior', 'archer', 'mage', 'warrior', 'archer'];
+
+    // 敌方 5 AI
+    enemyLanes.forEach((lane, i) => {
+      const h = makeHero('red', enemyHeroes[i], lane, false, i);
+      state.entities.push(h);
+    });
+
+    // 我方 1 玩家 + 4 AI
+    const playerLane = state.selectedLane;
+    let allyLaneList;
+    if (playerLane === 'top') allyLaneList = ['top', 'mid', 'bot', 'bot'];
+    else if (playerLane === 'mid') allyLaneList = ['top', 'top', 'bot', 'bot'];
+    else allyLaneList = ['top', 'top', 'mid', 'bot'];
+
+    const allyTemplatesPool = ['warrior', 'archer', 'mage', 'warrior'];
+    const player = makeHero('blue', state.selectedHero, playerLane, true, 0);
+    state.player = player;
+    state.entities.push(player);
+
+    allyLaneList.forEach((lane, i) => {
+      const tpl = allyTemplatesPool[i % allyTemplatesPool.length];
+      const h = makeHero('blue', tpl, lane, false, i + 1);
+      state.entities.push(h);
+    });
+
+    updateSkillButtonLabel(state.selectedHero);
+    showBanner(`全军出击！你的分路：${LANE_NAMES[playerLane]}`, 2400);
+    updateHUD();
+  }
+
+  // ================= 工具函数 =================
+  function showBanner(text, duration = 2200) {
+    bannerEl.textContent = text;
+    bannerEl.classList.add('show');
+    state.bannerTimer = duration / 1000;
+  }
+
+  function dist(a, b) {
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+
+  function isInvulnerable(e) {
+    if (!e || !e.alive) return false;
+    if (e.kind === 'tower' && e.tier === 1) {
+      // 同队同路的外塔还活着，高地塔无敌
+      const outer = state.entities.find(t =>
+        t.kind === 'tower' && t.team === e.team && t.lane === e.lane && t.tier === 0
+      );
+      return outer && outer.alive;
+    }
+    if (e.kind === 'crystal') {
+      // 任意一路高地塔被拆后水晶才解除无敌
+      const innerAlive = state.entities.some(t =>
+        t.kind === 'tower' && t.team === e.team && t.tier === 1 && t.alive
+      );
+      return innerAlive;
+    }
+    return false;
+  }
+
+  function addGold(hero, amount) {
+    if (!hero || hero.kind !== 'hero') return;
+    hero.gold += amount;
+    if (hero.level < 15) {
+      const targetLevel = Math.min(15, 1 + Math.floor(hero.gold / 120));
+      if (targetLevel > hero.level) {
+        const diff = targetLevel - hero.level;
+        hero.level = targetLevel;
+        const tpl = HERO_TEMPLATES[hero.tplKey];
+        hero.maxHp = tpl.hp + (hero.level - 1) * 75;
+        hero.atk = tpl.atk + (hero.level - 1) * 6.8;
+        if (hero.alive) hero.hp = Math.min(hero.maxHp, hero.hp + diff * 75);
+      }
+    }
+  }
+
+  function addParticle(x, y, color, speed = 120, size = 2.5, life = 0.3) {
+    const a = Math.random() * Math.PI * 2;
+    state.particles.push({
+      x, y,
+      vx: Math.cos(a) * speed * (0.4 + Math.random() * 0.8),
+      vy: Math.sin(a) * speed * (0.4 + Math.random() * 0.8),
+      color, size, life, maxLife: life
+    });
+  }
+
+  function addEffect(type, data) {
+    state.effects.push(Object.assign({ type, life: 0.35, maxLife: 0.35 }, data));
+  }
+
+  function spawnHitFX(x, y, color) {
+    for (let i = 0; i < 6; i++) addParticle(x, y, color, 120, 2.4, 0.25);
+    addEffect('ring', { x, y, r: 6, maxR: 28, color });
+  }
+
+  // ================= 战斗与伤害 =================
+  function dealDamage(source, target, amount, isSkill = false) {
+    if (!target || !target.alive || isInvulnerable(target)) return;
+    target.hp -= amount;
+    spawnHitFX(target.x, target.y, source && source.team === 'blue' ? '#6ef2ff' : '#ff7a6b');
+    if (target.hp <= 0) {
+      target.hp = 0;
+      handleDeath(source, target);
+    }
+  }
+
+  function handleDeath(source, target) {
+    if (!target.alive) return;
+    target.alive = false;
+
+    const killerHero = source && source.kind === 'hero' ? source : null;
+
+    if (target.kind === 'minion') {
+      if (killerHero) addGold(killerHero, 32);
+      else {
+        // 小兵击杀归属最近敌方英雄
+        const near = state.entities
+          .filter(e => e.kind === 'hero' && e.alive && e.team !== target.team)
+          .sort((a, b) => dist(a, target) - dist(b, target))[0];
+        if (near && dist(near, target) < 320) addGold(near, 24);
+      }
+      return;
+    }
+
+    if (target.kind === 'hero') {
+      target.deaths++;
+      target.respawnTimer = 5 + target.level * 0.7;
+      target.recalling = 0;
+      if (killerHero) {
+        killerHero.kills++;
+        addGold(killerHero, 170);
+      } else {
+        const near = state.entities
+          .filter(e => e.kind === 'hero' && e.alive && e.team !== target.team)
+          .sort((a, b) => dist(a, target) - dist(b, target))[0];
+        if (near) addGold(near, 120);
+      }
+
+      // 助攻金币
+      state.entities.forEach(e => {
+        if (e.kind === 'hero' && e.alive && e.team !== target.team && e !== killerHero && dist(e, target) < 360) {
+          addGold(e, 55);
+        }
+      });
+
+      const killerName = killerHero ? killerHero.name : '防御塔';
+      if (!state.firstBlood) {
+        state.firstBlood = true;
+        showBanner(`第一滴血！ ${killerName} 击败了 ${target.name}`, 2800);
+      } else {
+        showBanner(`${killerName} 击败了 ${target.name}`, 2200);
+      }
+      state.shake = Math.max(state.shake, 8);
+      return;
+    }
+
+    if (target.kind === 'tower') {
+      if (killerHero) {
+        killerHero.towerKills++;
+        addGold(killerHero, 210);
+      } else {
+        const near = state.entities
+          .filter(e => e.kind === 'hero' && e.alive && e.team !== target.team)
+          .sort((a, b) => dist(a, target) - dist(b, target))[0];
+        if (near) addGold(near, 160);
+      }
+
+      if (target.tier === 1) {
+        if (target.team === 'red') state.redInnerDestroyed++;
+        else state.blueInnerDestroyed++;
+        showBanner(
+          target.team === 'red'
+            ? `我方摧毁敌方${LANE_NAMES[target.lane]}高地塔！水晶已解除无敌`
+            : `敌方摧毁我方${LANE_NAMES[target.lane]}高地塔！`,
+          2600
+        );
+      } else {
+        showBanner(
+          target.team === 'red'
+            ? `我方摧毁敌方${LANE_NAMES[target.lane]}外塔`
+            : `敌方摧毁我方${LANE_NAMES[target.lane]}外塔`,
+          2200
+        );
+      }
+      state.shake = Math.max(state.shake, 10);
+      return;
+    }
+
+    if (target.kind === 'crystal') {
+      endGame(target.team === 'red' ? 'blue' : 'red');
+    }
+  }
+
+  function endGame(winnerTeam) {
+    if (state.phase !== 'playing') return;
+    state.phase = 'ended';
+    state.winner = winnerTeam;
+    const win = winnerTeam === 'blue';
+    resultTitle.textContent = win ? '胜利' : '失败';
+    resultSub.textContent = win ? '敌方水晶已被摧毁' : '我方水晶被摧毁了';
+    const p = state.player;
+    resultStats.innerHTML = `
+      <div>分路：${LANE_NAMES[p.lane]} · 英雄：${p.name}</div>
+      <div>等级 ${p.level} · 经济 ${Math.floor(p.gold)}</div>
+      <div>击杀 ${p.kills} · 阵亡 ${p.deaths} · 推塔 ${p.towerKills}</div>
+    `;
+    resultOverlay.classList.remove('hidden');
+    deathTip.style.display = 'none';
+  }
+
+  // ================= 攻击与技能 =================
+  function findEnemyTargets(attacker, range, includeInvuln = false) {
+    const res = [];
+    for (const e of state.entities) {
+      if (!e.alive || e.team === attacker.team) continue;
+      if (!includeInvuln && isInvulnerable(e)) continue;
+      const r = range + (e.radius || 0);
+      if (Math.hypot(e.x - attacker.x, e.y - attacker.y) <= r) res.push(e);
+    }
+    return res;
+  }
+
+  function pickHeroAutoTarget(hero) {
+    const targets = findEnemyTargets(hero, hero.range);
+    if (!targets.length) return null;
+    // 优先近处英雄 > 小兵 > 塔/水晶
+    const enemyHeroes = targets.filter(t => t.kind === 'hero');
+    if (enemyHeroes.length) {
+      enemyHeroes.sort((a, b) => dist(hero, a) - dist(hero, b));
+      return enemyHeroes[0];
+    }
+    const minions = targets.filter(t => t.kind === 'minion');
+    if (minions.length) {
+      minions.sort((a, b) => dist(hero, a) - dist(hero, b));
+      return minions[0];
+    }
+    const towers = targets.filter(t => t.kind === 'tower' || t.kind === 'crystal');
+    towers.sort((a, b) => dist(hero, a) - dist(hero, b));
+    return towers[0] || null;
+  }
+
+  function performHeroAttack(hero, target) {
+    if (!target || !target.alive || isInvulnerable(target)) return;
+    hero.facing = Math.atan2(target.y - hero.y, target.x - hero.x);
+    hero.atkCooldown = 1 / hero.atkSpeed;
+
+    const dmg = hero.atk;
+    if (hero.range > 140) {
+      // 远程投射物
+      state.projectiles.push({
+        x: hero.x + Math.cos(hero.facing) * 14,
+        y: hero.y + Math.sin(hero.facing) * 14,
+        vx: Math.cos(hero.facing) * 760,
+        vy: Math.sin(hero.facing) * 760,
+        target, source: hero, team: hero.team,
+        damage: dmg, color: hero.team === 'blue' ? '#7ff0ff' : '#ff8a6b',
+        radius: 5, life: 1.0, pierce: false, hitSet: null
+      });
+    } else {
+      dealDamage(hero, target, dmg);
+      addEffect('slash', {
+        x: (hero.x + target.x) / 2, y: (hero.y + target.y) / 2,
+        color: hero.team === 'blue' ? '#9dfcff' : '#ff9b7a'
+      });
+    }
+  }
+
+  function castSkillForHero(hero, forcedTarget = null) {
+    if (!hero.alive || hero.skillCd > 0) return;
+    hero.skillCd = hero.skillMaxCd;
+    const isPlayer = hero.isPlayer;
+    const enemyTeam = hero.team === 'blue' ? 'red' : 'blue';
+    const color = hero.team === 'blue' ? '#5ff2ff' : '#ff5f5f';
+
+    if (hero.tplKey === 'warrior') {
+      // 旋风斩：周围 AOE + 回血
+      const R = 155;
+      addEffect('aoe', { x: hero.x, y: hero.y, r: 20, maxR: R, color: isPlayer ? '#ffd166' : color });
+      for (let i = 0; i < 16; i++) addParticle(hero.x, hero.y, isPlayer ? '#ffd166' : color, 180, 3, 0.4);
+      state.entities.forEach(e => {
+        if (e.alive && e.team === enemyTeam && !isInvulnerable(e)) {
+          if (dist(hero, e) <= R + (e.radius || 0)) {
+            dealDamage(hero, e, hero.atk * 2.35, true);
+          }
+        }
+      });
+      hero.hp = Math.min(hero.maxHp, hero.hp + hero.maxHp * 0.12);
+      state.shake = Math.max(state.shake, 6);
+    } else if (hero.tplKey === 'archer') {
+      // 穿云箭：朝最近敌人方向发射穿透箭
+      let target = forcedTarget;
+      if (!target || !target.alive) {
+        const enemies = state.entities
+          .filter(e => e.alive && e.team === enemyTeam && !isInvulnerable(e))
+          .sort((a, b) => dist(hero, a) - dist(hero, b));
+        target = enemies[0];
+      }
+      if (target) hero.facing = Math.atan2(target.y - hero.y, target.x - hero.x);
+      const hitSet = new Set();
+      state.projectiles.push({
+        x: hero.x + Math.cos(hero.facing) * 16,
+        y: hero.y + Math.sin(hero.facing) * 16,
+        vx: Math.cos(hero.facing) * 920,
+        vy: Math.sin(hero.facing) * 920,
+        target: null, source: hero, team: hero.team,
+        damage: hero.atk * 2.55,
+        color: isPlayer ? '#ffe38a' : '#8dffcf',
+        radius: 14, life: 0.95, pierce: true, hitSet
+      });
+      state.shake = Math.max(state.shake, 5);
+    } else if (hero.tplKey === 'mage') {
+      // 星陨术：在目标区域降下范围伤害
+      let tx = hero.x + Math.cos(hero.facing) * 240;
+      let ty = hero.y + Math.sin(hero.facing) * 240;
+      const enemies = state.entities
+        .filter(e => e.alive && e.team === enemyTeam && !isInvulnerable(e) && dist(hero, e) < 340)
+        .sort((a, b) => dist(hero, a) - dist(hero, b));
+      if (enemies.length) {
+        tx = enemies[0].x;
+        ty = enemies[0].y;
+      }
+      const R = 150;
+      addEffect('aoe', { x: tx, y: ty, r: 18, maxR: R, color: isPlayer ? '#ffd166' : color, delay: 0.25, done: false, owner: hero, dmg: hero.atk * 2.9 });
+      state.shake = Math.max(state.shake, 5);
+    }
+  }
+
+  function castPlayerSkill() {
+    if (state.phase !== 'playing') return;
+    const p = state.player;
+    if (!p || !p.alive) return;
+    castSkillForHero(p, null);
+  }
+
+  function startRecall() {
+    if (state.phase !== 'playing') return;
+    const p = state.player;
+    if (!p || !p.alive || p.recallCd > 0 || p.recalling > 0) return;
+    p.recalling = 1.2;
+    showBanner('正在回城... 移动或受击将打断', 1200);
+  }
+
+  // ================= 波次与小兵 =================
+  function spawnWave() {
+    const lanes = ['top', 'mid', 'bot'];
+    for (const lane of lanes) {
+      for (const team of ['blue', 'red']) {
+        for (let i = 0; i < 3; i++) {
+          state.entities.push(makeMinion(team, lane, i));
+        }
+      }
+    }
+  }
+
+  // ================= 更新逻辑 =================
+  function update(dt) {
+    if (state.phase !== 'playing') return;
+    state.time += dt;
+
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
+
+    if (state.bannerTimer > 0) {
+      state.bannerTimer -= dt;
+      if (state.bannerTimer <= 0) bannerEl.classList.remove('show');
+    }
+
+    // 兵线刷新
+    state.waveTimer -= dt;
+    if (state.waveTimer <= 0) {
+      state.waveTimer = 9.5;
+      const minionCount = state.entities.filter(e => e.kind === 'minion' && e.alive).length;
+      if (minionCount < 54) spawnWave();
+    }
+
+    // 合成键盘方向
+    let kx = 0, ky = 0;
+    if (keys.left) kx -= 1;
+    if (keys.right) kx += 1;
+    if (keys.up) ky -= 1;
+    if (keys.down) ky += 1;
+    if (kx !== 0 || ky !== 0) {
+      const len = Math.hypot(kx, ky) || 1;
+      moveInput.x = kx / len;
+      moveInput.y = ky / len;
+    } else if (joyPointerId === null) {
+      moveInput.x = 0;
+      moveInput.y = 0;
+    }
+
+    // 更新所有实体
+    const entities = state.entities;
+    for (const e of entities) {
+      if (e.kind === 'hero') updateHero(e, dt);
+      else if (e.kind === 'minion') updateMinion(e, dt);
+      else if (e.kind === 'tower' || e.kind === 'crystal') updateStructure(e, dt);
+    }
+
+    // 弹道
+    for (const pr of state.projectiles) {
+      pr.x += pr.vx * dt;
+      pr.y += pr.vy * dt;
+      pr.life -= dt;
+
+      if (pr.target) {
+        if (!pr.target.alive) { pr.life = 0; continue; }
+        if (Math.hypot(pr.x - pr.target.x, pr.y - pr.target.y) <= pr.target.radius + 12) {
+          dealDamage(pr.source, pr.target, pr.damage, true);
+          pr.life = 0;
+        }
+      } else if (pr.pierce) {
+        // 穿透箭命中检测
+        for (const e of entities) {
+          if (!e.alive || e.team === pr.team || isInvulnerable(e)) continue;
+          if (pr.hitSet.has(e.id)) continue;
+          if (Math.hypot(pr.x - e.x, pr.y - e.y) <= e.radius + pr.radius) {
+            pr.hitSet.add(e.id);
+            dealDamage(pr.source, e, pr.damage, true);
+          }
+        }
+      }
+    }
+    state.projectiles = state.projectiles.filter(pr => pr.life > 0 && pr.x > -50 && pr.x < 1050 && pr.y > -50 && pr.y < 1050);
+
+    // 特效与粒子
+    for (const fx of state.effects) {
+      fx.life -= dt;
+      if (fx.type === 'ring' || fx.type === 'aoe') {
+        fx.r += (fx.maxR - fx.r) * Math.min(1, dt * 10);
+      }
+      if (fx.type === 'aoe' && fx.done === false) {
+        fx.delay -= dt;
+        if (fx.delay <= 0) {
+          fx.done = true;
+          // 范围结算
+          const owner = fx.owner;
+          if (owner) {
+            const enemyTeam = owner.team === 'blue' ? 'red' : 'blue';
+            for (const e of entities) {
+              if (e.alive && e.team === enemyTeam && !isInvulnerable(e)) {
+                if (Math.hypot(e.x - fx.x, e.y - fx.y) <= fx.maxR + (e.radius || 0)) {
+                  dealDamage(owner, e, fx.dmg, true);
+                }
+              }
+            }
+            for (let i = 0; i < 18; i++) {
+              addParticle(fx.x + (Math.random() - 0.5) * 90, fx.y + (Math.random() - 0.5) * 90, fx.color, 200, 3, 0.4);
+            }
+            state.shake = Math.max(state.shake, 8);
+          }
+        }
+      }
+    }
+    state.effects = state.effects.filter(fx => fx.life > 0 || (fx.type === 'aoe' && fx.done === false));
+
+    for (const pt of state.particles) {
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vy += 90 * dt;
+      pt.life -= dt;
+    }
+    state.particles = state.particles.filter(pt => pt.life > 0);
+
+    // 清理死亡小兵
+    state.entities = state.entities.filter(e => !(e.kind === 'minion' && !e.alive));
+
+    updateHUD();
+  }
+
+  function updateHero(h, dt) {
+    h.atkCooldown = Math.max(0, h.atkCooldown - dt);
+    h.skillCd = Math.max(0, h.skillCd - dt);
+    h.recallCd = Math.max(0, h.recallCd - dt);
+
+    if (!h.alive) {
+      h.respawnTimer -= dt;
+      if (h.respawnTimer <= 0) {
+        h.alive = true;
+        h.hp = h.maxHp;
+        const blue = h.team === 'blue';
+        h.x = blue ? 100 : 900;
+        h.y = blue ? 900 : 100;
+        h.wpIndex = blue ? 1 : LANES[h.lane].length - 2;
+        h.aiState = 'push';
+        if (h.isPlayer) showBanner('你已复活！', 1400);
+      }
+      return;
+    }
+
+    // 回城引导
+    if (h.recalling > 0) {
+      h.recalling -= dt;
+      h.vx = 0; h.vy = 0;
+      if (h.recalling <= 0) {
+        const blue = h.team === 'blue';
+        h.x = blue ? 100 : 900;
+        h.y = blue ? 900 : 100;
+        h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.55);
+        h.recallCd = 12;
+        addEffect('ring', { x: h.x, y: h.y, r: 10, maxR: 70, color: '#7ff0ff' });
+        if (h.isPlayer) showBanner('回城成功', 1200);
+      }
+      return;
+    }
+
+    // 被动经济成长
+    addGold(h, dt * (h.isPlayer ? 5 : 4));
+
+    if (h.isPlayer) {
+      // 玩家移动
+      const mag = Math.hypot(moveInput.x, moveInput.y);
+      if (mag > 0.08) {
+        h.vx = (moveInput.x / Math.max(1, mag)) * h.speed;
+        h.vy = (moveInput.y / Math.max(1, mag)) * h.speed;
+        h.facing = Math.atan2(h.vy, h.vx);
+        h.x += h.vx * dt;
+        h.y += h.vy * dt;
+        h.x = Math.max(36, Math.min(WORLD_W - 36, h.x));
+        h.y = Math.max(36, Math.min(WORLD_H - 36, h.y));
+      } else {
+        h.vx = 0; h.vy = 0;
+      }
+
+      // 自动普攻
+      const target = pickHeroAutoTarget(h);
+      if (target && h.atkCooldown <= 0) {
+        performHeroAttack(h, target);
+      }
+    } else {
+      updateHeroAI(h, dt);
+    }
+  }
+
+  function getLanePushPoint(h) {
+    const path = LANES[h.lane];
+    const blue = h.team === 'blue';
+    const enemyTeam = blue ? 'red' : 'blue';
+
+    // 找该路最靠前可攻击的敌方建筑
+    const outer = state.entities.find(e =>
+      e.kind === 'tower' && e.team === enemyTeam && e.lane === h.lane && e.tier === 0 && e.alive
+    );
+    const inner = state.entities.find(e =>
+      e.kind === 'tower' && e.team === enemyTeam && e.lane === h.lane && e.tier === 1 && e.alive
+    );
+    const crystal = state.entities.find(e => e.kind === 'crystal' && e.team === enemyTeam && e.alive);
+
+    let target = null;
+    if (outer && !isInvulnerable(outer)) target = outer;
+    else if (inner && !isInvulnerable(inner)) target = inner;
+    else if (crystal && !isInvulnerable(crystal)) target = crystal;
+
+    if (target) return target;
+
+    // 建筑都无敌或已拆完，沿路径前进
+    return path[Math.min(path.length - 1, Math.max(0, h.wpIndex))];
+  }
+
+  function updateHeroAI(h, dt) {
+    const blue = h.team === 'blue';
+    const enemyTeam = blue ? 'red' : 'blue';
+
+    // 低血量撤退
+    if (h.aiState === 'push' && h.hp < h.maxHp * 0.28) {
+      h.aiState = 'retreat';
+    }
+
+    if (h.aiState === 'retreat') {
+      const bx = blue ? 100 : 900;
+      const by = blue ? 900 : 100;
+      const d = Math.hypot(bx - h.x, by - h.y);
+      if (d < 100) {
+        h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.28 * dt);
+        h.vx = 0; h.vy = 0;
+        if (h.hp >= h.maxHp * 0.88) h.aiState = 'push';
+      } else {
+        const ang = Math.atan2(by - h.y, bx - h.x);
+        h.x += Math.cos(ang) * h.speed * 0.92 * dt;
+        h.y += Math.sin(ang) * h.speed * 0.92 * dt;
+        h.facing = ang;
+      }
+      return;
+    }
+
+    // 推线/交战
+    const nearbyEnemy = findEnemyTargets(h, h.range + 20);
+    let target = null;
+    if (nearbyEnemy.length) {
+      const heroes = nearbyEnemy.filter(e => e.kind === 'hero');
+      if (heroes.length) {
+        heroes.sort((a, b) => dist(h, a) - dist(h, b));
+        target = heroes[0];
+      } else {
+        const minions = nearbyEnemy.filter(e => e.kind === 'minion');
+        if (minions.length) {
+          minions.sort((a, b) => dist(h, a) - dist(h, b));
+          target = minions[0];
+        } else {
+          target = nearbyEnemy[0];
+        }
+      }
+    }
+
+    // AI 技能释放
+    if (h.skillCd <= 0) {
+      const skillRange = h.tplKey === 'warrior' ? 140 : 320;
+      const potential = state.entities.filter(e =>
+        e.alive && e.team === enemyTeam && !isInvulnerable(e) && dist(h, e) <= skillRange
+      );
+      if (potential.length) {
+        castSkillForHero(h, potential[0]);
+      }
+    }
+
+    if (target) {
+      if (h.atkCooldown <= 0) performHeroAttack(h, target);
+      // 保持合适距离
+      const d = dist(h, target);
+      if (h.range > 140) {
+        if (d < 100) {
+          const ang = Math.atan2(h.y - target.y, h.x - target.x);
+          h.x += Math.cos(ang) * h.speed * 0.6 * dt;
+          h.y += Math.sin(ang) * h.speed * 0.6 * dt;
+        }
+      } else {
+        if (d > h.range * 0.7) {
+          const ang = Math.atan2(target.y - h.y, target.x - h.x);
+          h.x += Math.cos(ang) * h.speed * 0.75 * dt;
+          h.y += Math.sin(ang) * h.speed * 0.75 * dt;
+        }
+      }
+    } else {
+      const goal = getLanePushPoint(h);
+      const d = Math.hypot(goal.x - h.x, goal.y - h.y);
+      const stopDist = goal.kind === 'tower' || goal.kind === 'crystal' ? h.range * 0.82 : 20;
+      if (d > stopDist) {
+        const ang = Math.atan2(goal.y - h.y, goal.x - h.x);
+        h.x += Math.cos(ang) * h.speed * 0.88 * dt;
+        h.y += Math.sin(ang) * h.speed * 0.88 * dt;
+        h.facing = ang;
+      }
+      // 如果目标建筑在射程内则攻击
+      const bTarget = findEnemyTargets(h, h.range).find(e => e.kind === 'tower' || e.kind === 'crystal');
+      if (bTarget && h.atkCooldown <= 0) performHeroAttack(h, bTarget);
+    }
+  }
+
+  function updateMinion(m, dt) {
+    m.atkCooldown = Math.max(0, m.atkCooldown - dt);
+    if (!m.alive) return;
+
+    // 小兵索敌
+    let target = null;
+    let bestDist = 155;
+    for (const e of state.entities) {
+      if (!e.alive || e.team === m.team) continue;
+      if (isInvulnerable(e) && (e.kind === 'tower' || e.kind === 'crystal')) continue;
+      const d = Math.hypot(e.x - m.x, e.y - m.y);
+      // 小兵优先打小兵，其次英雄，最后建筑
+      let priority = 0;
+      if (e.kind === 'minion') priority = -80;
+      else if (e.kind === 'hero') priority = -30;
+      const score = d + priority;
+      if (d <= 165 && score < bestDist + priority) {
+        bestDist = d;
+        target = e;
+      }
+    }
+
+    if (target) {
+      m.facing = Math.atan2(target.y - m.y, target.x - m.x);
+      if (m.atkCooldown <= 0) {
+        m.atkCooldown = 1 / m.atkSpeed;
+        if (m.isRanged) {
+          state.projectiles.push({
+            x: m.x, y: m.y,
+            vx: Math.cos(m.facing) * 520,
+            vy: Math.sin(m.facing) * 520,
+            target, source: m, team: m.team,
+            damage: m.atk, color: m.team === 'blue' ? '#6bb6ff' : '#ff7676',
+            radius: 4, life: 1.0, pierce: false, hitSet: null
+          });
+        } else {
+          dealDamage(m, target, m.atk);
+        }
+      }
+      return;
+    }
+
+    // 沿分路前进
+    const path = LANES[m.lane];
+    const wp = path[m.wpIndex];
+    if (!wp) return;
+    const tx = wp.x + m.offsetX;
+    const ty = wp.y + m.offsetY;
+    const d = Math.hypot(tx - m.x, ty - m.y);
+    if (d < 26) {
+      m.wpIndex += m.dir;
+      if (m.wpIndex < 0) m.wpIndex = 0;
+      if (m.wpIndex >= path.length) m.wpIndex = path.length - 1;
+    } else {
+      const ang = Math.atan2(ty - m.y, tx - m.x);
+      m.x += Math.cos(ang) * m.speed * dt;
+      m.y += Math.sin(ang) * m.speed * dt;
+      m.facing = ang;
+    }
+  }
+
+  function updateStructure(s, dt) {
+    s.atkCooldown = Math.max(0, s.atkCooldown - dt);
+    if (!s.alive) return;
+
+    const enemyTeam = s.team === 'blue' ? 'red' : 'blue';
+    const candidates = state.entities.filter(e => {
+      if (!e.alive || e.team !== enemyTeam) return false;
+      return Math.hypot(e.x - s.x, e.y - s.y) <= s.range + (e.radius || 0);
+    });
+
+    if (!candidates.length) return;
+
+    // 防御塔优先小兵，其次英雄
+    candidates.sort((a, b) => {
+      const pa = a.kind === 'minion' ? 0 : a.kind === 'hero' ? 1 : 2;
+      const pb = b.kind === 'minion' ? 0 : b.kind === 'hero' ? 1 : 2;
+      if (pa !== pb) return pa - pb;
+      return dist(s, a) - dist(s, b);
+    });
+
+    const target = candidates[0];
+    if (s.atkCooldown <= 0) {
+      s.atkCooldown = 1 / s.atkSpeed;
+      const ang = Math.atan2(target.y - s.y, target.x - s.x);
+      state.projectiles.push({
+        x: s.x + Math.cos(ang) * 18,
+        y: s.y + Math.sin(ang) * 18,
+        vx: Math.cos(ang) * 620,
+        vy: Math.sin(ang) * 620,
+        target, source: s, team: s.team,
+        damage: s.atk,
+        color: s.team === 'blue' ? '#5ab8ff' : '#ff5c5c',
+        radius: 6, life: 1.2, pierce: false, hitSet: null
+      });
+    }
+  }
+
+  // ================= HUD 更新 =================
+  function updateHUD() {
+    const p = state.player;
+    const mins = Math.floor(state.time / 60);
+    const secs = Math.floor(state.time % 60);
+    document.getElementById('hud-time').textContent =
+      `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    if (p) {
+      document.getElementById('hud-gold').textContent = Math.floor(p.gold);
+      document.getElementById('hud-level').textContent = p.level;
+      const blueTowers = state.entities.filter(e => e.kind === 'tower' && e.team === 'blue' && e.alive).length;
+      const redTowers = state.entities.filter(e => e.kind === 'tower' && e.team === 'red' && e.alive).length;
+      document.getElementById('hud-blue-towers').textContent = blueTowers;
+      document.getElementById('hud-red-towers').textContent = redTowers;
+
+      // 阵亡提示
+      if (!p.alive) {
+        deathTip.style.display = 'block';
+        deathTip.textContent = `已阵亡，复活倒计时 ${Math.max(0, p.respawnTimer).toFixed(1)}s`;
+      } else {
+        deathTip.style.display = 'none';
+      }
+
+      // 技能/回城冷却 UI
+      const setCd = (ring, txt, cd, maxCd) => {
+        if (cd > 0.05) {
+          const pct = Math.min(100, (cd / maxCd) * 100);
+          ring.style.setProperty('--pct', pct + '%');
+          txt.classList.remove('hidden');
+          txt.textContent = cd >= 1 ? cd.toFixed(0) : cd.toFixed(1);
+        } else {
+          ring.style.setProperty('--pct', '0%');
+          txt.classList.add('hidden');
+        }
+      };
+      setCd(skillRing, skillCdEl, p.skillCd, p.skillMaxCd);
+      setCd(recallRing, recallCdEl, p.recallCd, 12);
+    }
+  }
+
+  // ================= 渲染 =================
+  function render() {
+    const dpr = canvas.width / (canvas.clientWidth || 1);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.save();
+    const shakeX = (Math.random() - 0.5) * state.shake;
+    const shakeY = (Math.random() - 0.5) * state.shake;
+    ctx.translate(canvas._ox + shakeX, canvas._oy + shakeY);
+    ctx.scale(canvas._scale, canvas._scale);
+
+    drawMap();
+    drawEntities();
+    drawProjectiles();
+    drawEffects();
+    drawParticles();
+
+    ctx.restore();
+
+    drawMinimap();
+  }
+
+  function drawMap() {
+    // 背景
+    const bg = ctx.createLinearGradient(0, 0, WORLD_W, WORLD_H);
+    bg.addColorStop(0, '#081420');
+    bg.addColorStop(0.5, '#0c1a18');
+    bg.addColorStop(1, '#1a0d14');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // 装饰网格
+    ctx.strokeStyle = 'rgba(255,255,255,0.025)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= WORLD_W; i += 100) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, WORLD_H); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(WORLD_W, i); ctx.stroke();
+    }
+
+    // 三路通道
+    for (const key of ['top', 'mid', 'bot']) {
+      const path = LANES[key];
+      ctx.save();
+      ctx.strokeStyle = 'rgba(130, 190, 255, 0.13)';
+      ctx.lineWidth = 76;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(path[0].x, path[0].y);
+      for (let i = 1; i < path.length; i++) ctx.lineTo(path[i].x, path[i].y);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(160, 220, 255, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([10, 12]);
+      ctx.beginPath();
+      ctx.moveTo(path[0].x, path[0].y);
+      for (let i = 1; i < path.length; i++) ctx.lineTo(path[i].x, path[i].y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 基地光圈
+    drawBaseGlow(100, 900, '#38bdf8');
+    drawBaseGlow(900, 100, '#ef4444');
+  }
+
+  function drawBaseGlow(x, y, color) {
+    const g = ctx.createRadialGradient(x, y, 10, x, y, 130);
+    g.addColorStop(0, color + '55');
+    g.addColorStop(1, 'transparent');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, 130, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawEntities() {
+    // 先画建筑和小兵，再画英雄，确保英雄在最上层
+    const order = { tower: 0, crystal: 1, minion: 2, hero: 3 };
+    const sorted = [...state.entities].sort((a, b) => (order[a.kind] || 0) - (order[b.kind] || 0));
+
+    for (const e of sorted) {
+      if (!e.alive && e.kind !== 'tower' && e.kind !== 'crystal') continue;
+      if (e.kind === 'tower') drawTower(e);
+      else if (e.kind === 'crystal') drawCrystal(e);
+      else if (e.kind === 'minion') drawMinion(e);
+      else if (e.kind === 'hero') drawHero(e);
+    }
+  }
+
+  function drawHealthBar(x, y, w, h, ratio, color, bg = 'rgba(0,0,0,0.65)') {
+    ctx.fillStyle = bg;
+    ctx.fillRect(x - w / 2, y, w, h);
+    ctx.fillStyle = color;
+    ctx.fillRect(x - w / 2, y, w * Math.max(0, Math.min(1, ratio)), h);
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - w / 2, y, w, h);
+  }
+
+  function drawTower(t) {
+    const color = t.team === 'blue' ? '#38bdf8' : '#ef4444';
+    if (!t.alive) {
+      // 废墟
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = '#333';
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+    const invuln = isInvulnerable(t);
+
+    // 攻击范围提示（非常淡）
+    ctx.save();
+    ctx.strokeStyle = color + '16';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, t.range, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // 塔身
+    ctx.save();
+    ctx.shadowColor = color;
+    ctx.shadowBlur = invuln ? 8 : 18;
+    const g = ctx.createRadialGradient(t.x - 6, t.y - 8, 4, t.x, t.y, 28);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.35, color);
+    g.addColorStop(1, '#0a1018');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, 22, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 外环
+    ctx.strokeStyle = invuln ? '#ffd166' : '#e8f6ff';
+    ctx.lineWidth = invuln ? 3 : 2;
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, 25, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // 无敌盾标志
+    if (invuln) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 209, 102, 0.18)';
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, 31, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffe9ad';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('无敌', t.x, t.y - 34);
+      ctx.restore();
+    }
+
+    // 血条
+    drawHealthBar(t.x, t.y - 44, 48, 5, t.hp / t.maxHp, color);
+  }
+
+  function drawCrystal(c) {
+    const color = c.team === 'blue' ? '#38bdf8' : '#ef4444';
+    if (!c.alive) return;
+    const invuln = isInvulnerable(c);
+
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 28;
+
+    // 菱形水晶
+    ctx.rotate(state.time * 0.6);
+    const g = ctx.createLinearGradient(-30, -30, 30, 30);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.5, color);
+    g.addColorStop(1, '#101824');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(0, -34);
+    ctx.lineTo(26, 0);
+    ctx.lineTo(0, 34);
+    ctx.lineTo(-26, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = invuln ? '#ffd166' : '#eef9ff';
+    ctx.lineWidth = invuln ? 4 : 2;
+    ctx.stroke();
+    ctx.restore();
+
+    if (invuln) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 209, 102, 0.15)';
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, 46, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffe9ad';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('水晶无敌', c.x, c.y - 54);
+      ctx.restore();
+    }
+
+    drawHealthBar(c.x, c.y - 62, 82, 7, c.hp / c.maxHp, color);
+  }
+
+  function drawMinion(m) {
+    if (!m.alive) return;
+    const color = m.team === 'blue' ? '#5cb8ff' : '#ff6b6b';
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+    drawHealthBar(m.x, m.y - 16, 22, 3, m.hp / m.maxHp, color);
+  }
+
+  function drawHero(h) {
+    if (!h.alive) return;
+    const teamColor = h.team === 'blue' ? '#38bdf8' : '#ef4444';
+
+    // 玩家高亮光圈
+    if (h.isPlayer) {
+      ctx.save();
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 3;
+      ctx.shadowColor = '#ffd166';
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, 25 + Math.sin(state.time * 6) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 英雄主体
+    ctx.save();
+    ctx.fillStyle = h.color || teamColor;
+    ctx.shadowColor = teamColor;
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, 16, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // 朝向指针
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    const a = h.facing;
+    ctx.moveTo(h.x + Math.cos(a) * 20, h.y + Math.sin(a) * 20);
+    ctx.lineTo(h.x + Math.cos(a + 2.5) * 12, h.y + Math.sin(a + 2.5) * 12);
+    ctx.lineTo(h.x + Math.cos(a - 2.5) * 12, h.y + Math.sin(a - 2.5) * 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 名字与等级
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillStyle = h.isPlayer ? '#ffe394' : (h.team === 'blue' ? '#bfe6ff' : '#ffc0c0');
+    ctx.fillText(`${h.isPlayer ? '你·' : ''}${h.name} Lv.${h.level}`, h.x, h.y - 28);
+    ctx.restore();
+
+    // 血条
+    drawHealthBar(h.x, h.y - 23, 42, 5, h.hp / h.maxHp, teamColor);
+
+    // 回城引导条
+    if (h.recalling > 0) {
+      drawHealthBar(h.x, h.y + 24, 36, 4, 1 - h.recalling / 1.2, '#7ff0ff');
+    }
+  }
+
+  function drawProjectiles() {
+    for (const pr of state.projectiles) {
+      ctx.save();
+      ctx.fillStyle = pr.color;
+      ctx.shadowColor = pr.color;
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2);
+      ctx.fill();
+      if (pr.pierce) {
+        // 穿透箭拖尾
+        ctx.strokeStyle = pr.color;
+        ctx.lineWidth = 6;
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.moveTo(pr.x, pr.y);
+        ctx.lineTo(pr.x - pr.vx * 0.04, pr.y - pr.vy * 0.04);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawEffects() {
+    for (const fx of state.effects) {
+      const alpha = Math.max(0, fx.life / fx.maxLife);
+      if (fx.type === 'ring' || fx.type === 'aoe') {
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.85;
+        ctx.strokeStyle = fx.color;
+        ctx.shadowColor = fx.color;
+        ctx.shadowBlur = 16;
+        ctx.lineWidth = fx.type === 'aoe' ? 4 : 2.5;
+        ctx.beginPath();
+        ctx.arc(fx.x, fx.y, fx.r, 0, Math.PI * 2);
+        ctx.stroke();
+        if (fx.type === 'aoe') {
+          ctx.fillStyle = fx.color + '22';
+          ctx.beginPath();
+          ctx.arc(fx.x, fx.y, fx.maxR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      } else if (fx.type === 'slash') {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = fx.color;
+        ctx.shadowColor = fx.color;
+        ctx.shadowBlur = 12;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(fx.x, fx.y, 22, -0.9, 0.9);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawParticles() {
+    for (const pt of state.particles) {
+      const alpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawMinimap() {
+    const W = miniCanvas.width;
+    const scale = W / WORLD_W;
+    miniCtx.clearRect(0, 0, W, W);
+    miniCtx.fillStyle = 'rgba(6, 12, 20, 0.92)';
+    miniCtx.fillRect(0, 0, W, W);
+
+    // 分路
+    for (const key of ['top', 'mid', 'bot']) {
+      const path = LANES[key];
+      miniCtx.strokeStyle = 'rgba(120,190,255,0.28)';
+      miniCtx.lineWidth = 3;
+      miniCtx.beginPath();
+      miniCtx.moveTo(path[0].x * scale, path[0].y * scale);
+      for (let i = 1; i < path.length; i++) {
+        miniCtx.lineTo(path[i].x * scale, path[i].y * scale);
+      }
+      miniCtx.stroke();
+    }
+
+    // 实体
+    for (const e of state.entities) {
+      if (!e.alive) continue;
+      const px = e.x * scale;
+      const py = e.y * scale;
+      const color = e.team === 'blue' ? '#38bdf8' : '#ef4444';
+
+      if (e.kind === 'tower' || e.kind === 'crystal') {
+        miniCtx.fillStyle = isInvulnerable(e) ? '#ffd166' : color;
+        miniCtx.beginPath();
+        miniCtx.arc(px, py, e.kind === 'crystal' ? 4 : 2.5, 0, Math.PI * 2);
+        miniCtx.fill();
+      } else if (e.kind === 'minion') {
+        miniCtx.fillStyle = color + 'aa';
+        miniCtx.fillRect(px - 1, py - 1, 2, 2);
+      } else if (e.kind === 'hero') {
+        miniCtx.fillStyle = e.isPlayer ? '#ffd166' : color;
+        miniCtx.beginPath();
+        miniCtx.arc(px, py, e.isPlayer ? 4 : 3, 0, Math.PI * 2);
+        miniCtx.fill();
+      }
+    }
+  }
+
+  // ================= 主循环 =================
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.033, (now - lastTime) / 1000);
+    lastTime = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // 初始
+  resize();
+  updateSkillButtonLabel(state.selectedHero);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
