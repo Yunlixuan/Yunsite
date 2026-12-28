@@ -1,0 +1,2010 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>全科急诊与危重症门诊 · 多难度会诊模拟</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #cfeaf5;
+    font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+    color: #102a3a;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  }
+  #app {
+    width: 100vw; height: 100vh;
+    display: flex; flex-direction: column;
+    background:
+      linear-gradient(rgba(255,255,255,0.45) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.45) 1px, transparent 1px),
+      #dff3fc;
+    background-size: 24px 24px;
+    padding: 6px 10px 6px;
+    gap: 6px;
+  }
+
+  #header {
+    display: flex; align-items: center; justify-content: space-between;
+    background: linear-gradient(180deg, #d8f1fb, #bde3f2);
+    border: 1.5px solid #2f4f63;
+    border-radius: 8px;
+    padding: 6px 12px;
+    flex-shrink: 0;
+    box-shadow: 0 2px 0 rgba(47,79,99,0.25);
+    gap: 8px;
+  }
+  .h-left { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  .h-title {
+    font-size: 19px; font-weight: 900; letter-spacing: 1px; color: #0f2d3d;
+    white-space: nowrap;
+  }
+  .h-sub {
+    font-size: 11px; color: #3f6278; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .h-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .stat-pill {
+    background: rgba(255,255,255,0.76);
+    border: 1px solid #47768f;
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 11px; font-weight: 800; color: #0d3044;
+    font-family: monospace;
+    white-space: nowrap;
+  }
+  .stat-pill b { color: #b91c1c; }
+  .exit-btn {
+    padding: 4px 10px; border-radius: 6px;
+    border: 1.5px solid #2f4f63;
+    background: #fff8dc; color: #5b4300;
+    font-size: 11px; font-weight: 800; text-decoration: none;
+    white-space: nowrap;
+  }
+
+  #main {
+    flex: 1; display: flex; gap: 10px; min-height: 0; overflow: hidden;
+  }
+
+  #beds-panel {
+    width: 44%; min-width: 310px;
+    display: flex; flex-direction: column; gap: 6px;
+    min-height: 0;
+  }
+  .panel-header {
+    background: #b9e2f2;
+    border: 1.5px solid #2f4f63;
+    border-bottom: none;
+    border-radius: 7px 7px 0 0;
+    padding: 4px 10px;
+    font-size: 12px; font-weight: 800; color: #12384c;
+    display: flex; justify-content: space-between; align-items: center;
+    flex-shrink: 0;
+  }
+  #beds-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+    min-height: 0;
+  }
+  .bed-card {
+    border: 1.5px solid #2f4f63;
+    border-radius: 7px;
+    background: #f4fbff;
+    padding: 5px 7px;
+    display: flex; flex-direction: column;
+    position: relative;
+    cursor: pointer;
+    overflow: hidden;
+    transition: transform 0.1s, box-shadow 0.15s;
+    min-height: 0;
+  }
+  .bed-card:active { transform: scale(0.985); }
+  .bed-card.selected {
+    box-shadow: 0 0 0 2.5px #e11d48, 0 4px 12px rgba(225,29,72,0.28);
+    z-index: 2;
+  }
+  .bed-card.empty {
+    background: repeating-linear-gradient(
+      -45deg,
+      #e7f5fc,
+      #e7f5fc 8px,
+      #dcf0fa 8px,
+      #dcf0fa 16px
+    );
+    cursor: default;
+    color: #7a96a8;
+    align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700;
+  }
+  .bed-card.sev1 { background: #eefcf3; border-color: #2d7a53; }
+  .bed-card.sev2 { background: #fff9e6; border-color: #a16207; }
+  .bed-card.sev3 { background: #ffefe3; border-color: #c2410c; }
+  .bed-card.sev4 {
+    background: #ffe4e6; border-color: #9f1239;
+    animation: dangerPulse 1.1s infinite;
+  }
+  .bed-card.status-dead { background: #e2e8f0; border-color: #475569; opacity: 0.88; }
+  .bed-card.status-recovered { background: #e0f7ff; border-color: #0284c7; }
+  @keyframes dangerPulse {
+    0%,100% { box-shadow: inset 0 0 0 0 rgba(225,29,72,0); }
+    50% { box-shadow: inset 0 0 14px rgba(225,29,72,0.22); }
+  }
+
+  .bed-top {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 10px; font-weight: 800; line-height: 1.2;
+  }
+  .bed-no {
+    color: #1e3a4c; background: rgba(255,255,255,0.72);
+    padding: 1px 5px; border-radius: 4px;
+    border: 1px solid rgba(47,79,99,0.35);
+  }
+  .bed-sev { padding: 1px 5px; border-radius: 4px; color: #fff; font-size: 9px; }
+  .sev-tag-1 { background: #15803d; }
+  .sev-tag-2 { background: #b45309; }
+  .sev-tag-3 { background: #c2410c; }
+  .sev-tag-4 { background: #be123c; }
+
+  .bed-avatar-wrap {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    position: relative; min-height: 0; padding: 2px 0;
+  }
+  .bed-avatar-svg {
+    height: 100%; max-height: 82px; width: auto; max-width: 84px;
+    filter: drop-shadow(0 2px 2px rgba(0,0,0,0.18));
+  }
+  .bed-avatar-svg.pulse { animation: avatarBeat 0.95s infinite; }
+  @keyframes avatarBeat {
+    0%,100% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+  }
+
+  .bed-diagnosis {
+    font-size: 10px; font-weight: 800; text-align: center;
+    color: #0f3448; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    margin-bottom: 2px;
+  }
+  .bed-bottom {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 4px;
+  }
+  .bed-status-badge {
+    font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 4px;
+    background: #0f4c6b; color: #fff; white-space: nowrap;
+  }
+  .bed-status-badge.exam { background: #0369a1; }
+  .bed-status-badge.recovered { background: #047857; }
+  .bed-status-badge.dead { background: #475569; }
+
+  .decay-bar-bg {
+    flex: 1; height: 5px; border-radius: 3px;
+    background: rgba(15, 45, 61, 0.18); overflow: hidden;
+  }
+  .decay-bar-fill {
+    height: 100%; background: #16a34a; transition: width 0.25s linear;
+  }
+  .decay-bar-fill.mid { background: #d97706; }
+  .decay-bar-fill.low { background: #dc2626; }
+
+  #consult-panel {
+    flex: 1; min-width: 0;
+    display: flex; flex-direction: column;
+    border: 1.5px solid #2f4f63;
+    border-radius: 7px;
+    background: rgba(244, 252, 255, 0.96);
+    overflow: hidden;
+  }
+  #consult-header {
+    background: #b9e2f2;
+    border-bottom: 1.5px solid #2f4f63;
+    padding: 5px 10px;
+    font-size: 12px; font-weight: 800; color: #12384c;
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 6px;
+  }
+  #consult-body {
+    flex: 1; overflow-y: auto; padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .empty-tip {
+    margin: auto; text-align: center; color: #5b7b8e; font-size: 13px; line-height: 1.8;
+  }
+  .quote-box {
+    border-left: 3px solid #2b6b8a;
+    padding: 2px 0 2px 10px;
+  }
+  .quote-text {
+    font-size: 16px; font-weight: 900; color: #0c2635; line-height: 1.4;
+  }
+  .patient-meta {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    font-size: 12px; font-weight: 700; color: #1f4c63;
+    margin-top: 5px;
+  }
+  .meta-chip {
+    background: #d5edf8; border: 1px solid #6ba4be;
+    padding: 1px 7px; border-radius: 4px; font-size: 11px;
+  }
+  .meta-chip.red { background: #ffe4e6; border-color: #be123c; color: #9f1239; }
+  .meta-chip.orange { background: #ffedd5; border-color: #c2410c; color: #9a3412; }
+  .meta-chip.green { background: #dcfce7; border-color: #15803d; color: #166534; }
+
+  .history-box {
+    font-size: 12px; line-height: 1.6; color: #1d3d4e;
+    background: rgba(255,255,255,0.75);
+    border: 1px solid #9cc9dc; border-radius: 6px;
+    padding: 7px 9px;
+  }
+  .history-box b { color: #0b2a3a; }
+
+  .nurse-box {
+    display: flex; gap: 8px; align-items: flex-start;
+    background: #fff7e6;
+    border: 1px solid #d9a441;
+    border-radius: 7px; padding: 7px 9px;
+    font-size: 12px; line-height: 1.5; color: #4a3506;
+  }
+  .nurse-icon { width: 30px; height: 30px; flex-shrink: 0; }
+  .nurse-name { font-weight: 900; color: #8a4b00; font-size: 11px; margin-bottom: 1px; }
+
+  .feedback-box {
+    font-size: 12px; font-weight: 700; line-height: 1.5;
+    padding: 7px 9px; border-radius: 6px;
+    border: 1.5px solid #2f4f63;
+    background: #e6f6ff;
+  }
+  .feedback-box.good { background: #dcfce7; border-color: #15803d; color: #14532d; }
+  .feedback-box.bad { background: #fee2e2; border-color: #b91c1c; color: #7f1d1d; }
+  .feedback-box.warn { background: #fef3c7; border-color: #b45309; color: #78350f; }
+
+  .action-title {
+    font-size: 12px; font-weight: 900; color: #12384c;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .options-list { display: flex; flex-direction: column; gap: 6px; }
+  .option-btn {
+    width: 100%; text-align: left;
+    border: 1.5px solid #3c7089;
+    background: linear-gradient(180deg, #ffffff, #e8f6fd);
+    border-radius: 7px;
+    padding: 7px 10px;
+    cursor: pointer;
+    transition: all 0.12s;
+    color: #0d2a3b;
+    font-family: inherit;
+  }
+  .option-btn:hover { border-color: #0f5b80; background: #d8f0fb; }
+  .option-btn:active { transform: scale(0.985); }
+  .option-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .opt-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    font-size: 13px; font-weight: 800; margin-bottom: 2px;
+  }
+  .opt-type {
+    font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 4px;
+    background: #134e6a; color: #fff; flex-shrink: 0;
+  }
+  .opt-type.emergency { background: #b91c1c; }
+  .opt-type.med { background: #6d28d9; }
+  .opt-type.surgery { background: #9a3412; }
+  .opt-type.exam { background: #0369a1; }
+  .opt-desc { font-size: 11px; color: #395b6e; line-height: 1.35; }
+
+  #footer {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 10px; color: #3f6278; padding: 0 4px; flex-shrink: 0;
+  }
+
+  #overlay {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(8, 30, 44, 0.76);
+    backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px;
+  }
+  #overlay.hidden { display: none; }
+  .modal {
+    width: 100%; max-width: 560px;
+    background: #eefafb;
+    border: 2px solid #244c61;
+    border-radius: 12px;
+    padding: 16px 18px;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.45);
+    color: #0f2d3d;
+    max-height: 94vh; overflow-y: auto;
+  }
+  .modal h2 {
+    text-align: center; font-size: 21px; color: #0b3247; margin-bottom: 4px;
+    letter-spacing: 1px;
+  }
+  .modal-sub {
+    text-align: center; font-size: 12px; color: #41677c; margin-bottom: 10px;
+  }
+  .rules-list {
+    font-size: 12px; line-height: 1.6; color: #214457;
+    background: #d9eff9; border-radius: 8px; padding: 8px 11px;
+    margin-bottom: 10px;
+  }
+  .diff-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 8px; margin-bottom: 10px;
+  }
+  .diff-card {
+    border: 1.5px solid #5b8fa8;
+    background: #ffffff;
+    border-radius: 8px;
+    padding: 8px 6px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.12s;
+  }
+  .diff-card:hover { border-color: #0369a1; }
+  .diff-card.selected {
+    border-color: #b91c1c;
+    background: #fff1f2;
+    box-shadow: 0 0 0 2px rgba(185,28,28,0.22);
+  }
+  .diff-name { font-size: 13px; font-weight: 900; color: #0b3247; margin-bottom: 3px; }
+  .diff-desc { font-size: 10px; color: #41677c; line-height: 1.35; }
+  .diff-tag {
+    display: inline-block; margin-top: 4px; font-size: 9px; font-weight: 800;
+    padding: 1px 5px; border-radius: 4px; background: #dbeafe; color: #1e40af;
+  }
+  .modal-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    background: #d9eff9; border: 1px solid #6ba4be; border-radius: 8px;
+    padding: 10px; font-size: 12px; margin-bottom: 12px;
+  }
+  .modal-grid b { font-size: 16px; font-family: monospace; }
+  .rank-badge {
+    text-align: center; font-size: 16px; font-weight: 900;
+    color: #b45309; margin-bottom: 10px;
+  }
+  .modal-btn {
+    width: 100%; padding: 11px; border-radius: 8px; border: none;
+    background: linear-gradient(180deg, #0ea5e9, #0369a1);
+    color: #fff; font-size: 15px; font-weight: 800;
+    cursor: pointer; margin-top: 6px;
+  }
+  .modal-btn.sec {
+    background: #e2f3fb; color: #0f3a4f; border: 1.5px solid #47768f;
+    display: block; text-align: center; text-decoration: none; box-sizing: border-box;
+  }
+
+  @media (max-width: 820px) {
+    #main { flex-direction: column; }
+    #beds-panel { width: 100%; height: 44%; min-width: 0; }
+    #consult-panel { height: 56%; }
+    .h-sub { display: none; }
+    .h-title { font-size: 15px; }
+    #beds-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+    .diff-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="header">
+    <div class="h-left">
+      <div class="h-title">全科急诊与危重症门诊医生</div>
+      <div class="h-sub">会诊 / 实时病床监护 · 虚构教学情景 · 难度仅供娱乐</div>
+    </div>
+    <div class="h-right">
+      <div class="stat-pill" id="hud-diff">标准</div>
+      <div class="stat-pill">时间 <span id="hud-time">04:00</span></div>
+      <div class="stat-pill">得分 <b id="hud-score">0</b></div>
+      <a class="exit-btn" href="https://yunlixuan.github.io/Yunsite/">← 返回总站</a>
+    </div>
+  </div>
+
+  <div id="main">
+    <div id="beds-panel">
+      <div class="panel-header">
+        <span>急诊留观与多学科病床区</span>
+        <span id="bed-summary">在院 0 / 6</span>
+      </div>
+      <div id="beds-grid"></div>
+    </div>
+
+    <div id="consult-panel">
+      <div id="consult-header">
+        <span id="consult-title">会诊详情</span>
+        <span id="consult-sev-badge"></span>
+      </div>
+      <div id="consult-body">
+        <div class="empty-tip">
+          请点击左侧任意一张病床查看患者主诉与生命体征。<br>
+          结合护士意见与专业判断，选择检查、用药、急救或手术方案。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="footer">
+    <span>严重度：绿(轻) → 黄(中) → 橙(重) → 红(危)，表情实时变化</span>
+    <span>康复出院 +1 分 · 恶化死亡 -1 分 · 查看病例时时间流速略缓</span>
+  </div>
+</div>
+
+<div id="overlay">
+  <div class="modal" id="modal-box"></div>
+</div>
+
+<script>
+(() => {
+  const MAX_BEDS = 6;
+
+  // 三档难度配置
+  const DIFFICULTIES = {
+    easy: {
+      key: 'easy', name: '实习医师 · 轻松',
+      nurseAcc: 0.95, decayMul: 1.75, duration: 300,
+      maxActive: 4, spawnSec: 8.5, viewSlow: 0.72,
+      desc: '护士意见可信度 95%，病情恶化很慢，适合新手熟悉病例。',
+      tag: '推荐新手'
+    },
+    normal: {
+      key: 'normal', name: '主治医师 · 标准',
+      nurseAcc: 0.80, decayMul: 1.35, duration: 250,
+      maxActive: 5, spawnSec: 6.8, viewSlow: 0.80,
+      desc: '护士意见可信度 80%，标准恶化速度，均衡体验。',
+      tag: '标准体验'
+    },
+    hard: {
+      key: 'hard', name: '主任专家 · 高压',
+      nurseAcc: 0.65, decayMul: 1.0, duration: 210,
+      maxActive: 6, spawnSec: 5.2, viewSlow: 0.88,
+      desc: '护士意见可信度 65%，恶化更快，考验真实临床反应。',
+      tag: '高阶挑战'
+    }
+  };
+
+  // ================= 30个跨系统临床案例 =================
+  const CASES = [
+    {
+      id: 'stemi', name: '急性ST段抬高心梗', dept: '心血管急症', age: '62岁', sex: '男',
+      baseSev: 4, decaySec: 55,
+      complaint: '“压榨性胸痛2小时，大汗淋漓，放射至左肩，含服硝酸甘油不缓解。”',
+      exam: 'BP 92/60 mmHg，HR 108次/分，SpO2 93%，面色苍白，心音低钝，双肺未闻及湿啰音。',
+      nurseCorrectText: '高度怀疑急性心梗！建议立刻查12导联心电图+肌钙蛋白，并备好急救。',
+      nurseWrongText: '胸口痛先按胃病处理，开个腹部B超和奥美拉唑观察一下比较稳妥。',
+      stages: [
+        {
+          title: '第一步：明确诊断与危险分层',
+          options: [
+            { type: '检查', text: '立即12导联心电图 + 床旁肌钙蛋白', desc: '胸痛中心标准流程，10分钟内完成心电图', correct: true,
+              result: '心电图示V1-V4导联ST段明显抬高，肌钙蛋白升高，确诊急性STEMI。' },
+            { type: '检查', text: '腹部B超排查胆囊结石', desc: '关注上腹痛原因', correct: false, penalty: 2,
+              result: '腹部B超未见异常，患者胸痛加剧、室早频发，延误再灌注时间！' },
+            { type: '用药', text: '口服奥美拉唑护胃后继续观察', desc: '按胃炎处理', correct: false, penalty: 2,
+              result: '患者出现濒死感、血压下降，心源性休克前兆！' }
+          ]
+        },
+        {
+          title: '第二步：再灌注与药物治疗',
+          options: [
+            { type: '急救', text: '阿司匹林+替格瑞洛负荷，启动绿色通道急诊PCI', desc: '双抗负荷并尽快开通罪犯血管', correct: true,
+              result: '急诊PCI成功开通前降支，胸痛缓解，生命体征平稳，康复出院！' },
+            { type: '用药', text: '布洛芬止痛后让患者回家休息', desc: '单纯止痛', correct: false, penalty: 3,
+              result: '剧烈活动诱发恶性心律失常，抢救无效死亡！' },
+            { type: '用药', text: '大量快速补液提升血压', desc: '盲目扩容', correct: false, penalty: 2,
+              result: '急性左心衰加重，端坐呼吸，病情危重！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'tension_pneumo', name: '张力性气胸', dept: '创伤胸外科', age: '34岁', sex: '男',
+      baseSev: 4, decaySec: 50,
+      complaint: '“车祸撞到左胸后突然极度喘不上气，胸口像要炸开，不能平躺。”',
+      exam: 'BP 84/52 mmHg，SpO2 82%，烦躁，气管向右侧偏移，左侧呼吸音消失，叩诊鼓音。',
+      nurseCorrectText: '张力性气胸！必须立刻粗针头锁骨中线第2肋间穿刺减压，不能等CT！',
+      nurseWrongText: '先送CT室做个胸部增强CT看清楚再说，路上给点镇静。',
+      stages: [
+        {
+          title: '第一步：紧急救命处置',
+          options: [
+            { type: '急救', text: '立即患侧锁骨中线第2肋间粗针头穿刺减压', desc: '将张力性气胸转为开放性气胸，挽救循环', correct: true,
+              result: '穿刺瞬间高压气体喷出，呼吸困难迅速缓解，SpO2升至94%，循环趋稳。' },
+            { type: '检查', text: '立即转运去CT室做增强CT', desc: '先影像后处理', correct: false, penalty: 3,
+              result: '转运途中胸腔压力持续升高，纵隔摆动，心脏骤停！' },
+            { type: '用药', text: '肌注镇静剂让患者平卧休息', desc: '缓解烦躁', correct: false, penalty: 3,
+              result: '平卧加重纵隔受压，呼吸心跳迅速恶化！' }
+          ]
+        },
+        {
+          title: '第二步：后续确定性治疗',
+          options: [
+            { type: '手术', text: '胸腔闭式引流术 + 持续氧疗监护', desc: '水封瓶引流促进肺复张', correct: true,
+              result: '大量气体引出，左肺复张良好，24小时后夹管拔管，康复出院！' },
+            { type: '用药', text: '胸带加压包扎固定胸壁', desc: '限制胸廓活动', correct: false, penalty: 2,
+              result: '气体无法排出，再次形成张力，病情加重！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'stroke', name: '急性缺血性脑卒中', dept: '神经内科', age: '68岁', sex: '男',
+      baseSev: 4, decaySec: 58,
+      complaint: '“1个半小时前突然右边手脚没劲，说话大舌头，既往有房颤。”',
+      exam: 'BP 168/95 mmHg，神志清，右侧肢体肌力2级，言语含糊，NIHSS 12分，指尖血糖6.8 mmol/L。',
+      nurseCorrectText: '发病在时间窗内！建议急诊头颅CT平扫排除出血，同时查凝血，准备溶栓。',
+      nurseWrongText: '先安排明天上午的头颅核磁共振，今晚留观降压就行。',
+      stages: [
+        {
+          title: '第一步：卒中绿色通道评估',
+          options: [
+            { type: '检查', text: '急诊头颅CT平扫 + 血糖/凝血功能', desc: '排除脑出血，评估溶栓禁忌', correct: true,
+              result: 'CT未见出血灶，血糖正常，凝血无异常，确诊急性缺血性卒中。' },
+            { type: '检查', text: '预约明日头颅MRI检查', desc: '精细影像', correct: false, penalty: 2,
+              result: '错过黄金时间窗，梗死面积扩大，右侧肢体偏瘫加重！' },
+            { type: '急救', text: '直接口服硝苯地平快速降压', desc: '迅速把血压降到120', correct: false, penalty: 2,
+              result: '血压骤降导致脑灌注不足，神经功能缺损进一步恶化！' }
+          ]
+        },
+        {
+          title: '第二步：再灌注治疗',
+          options: [
+            { type: '急救', text: '发病4.5h内阿替普酶静脉溶栓（或桥接取栓）', desc: '时间就是大脑', correct: true,
+              result: '溶栓后血管再通，肌力恢复至4级，言语清晰，康复出院！' },
+            { type: '用药', text: '立即肌注大剂量镇静剂让其睡觉', desc: '安静休息', correct: false, penalty: 2,
+              result: '掩盖病情变化，误吸窒息，病情危重！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'dka', name: '糖尿病酮症酸中毒', dept: '内分泌急症', age: '26岁', sex: '女',
+      baseSev: 4, decaySec: 60,
+      complaint: '“多饮多尿一周，今天恶心呕吐，呼吸又深又快，嘴里有烂苹果味。”',
+      exam: 'HR 124次/分，BP 94/58 mmHg，皮肤干燥脱水，呼吸深大，血糖28.6 mmol/L，尿酮体+++。',
+      nurseCorrectText: '高度怀疑DKA！先抽血气查血酮电解质，治疗关键是大剂量生理盐水补液+小剂量胰岛素静滴。',
+      nurseWrongText: '血糖太高了，直接静脉推20单位胰岛素快速降下来，不用补液。',
+      stages: [
+        {
+          title: '第一步：急诊检查与初步处置',
+          options: [
+            { type: '检查', text: '急查血气分析 + 血酮/电解质/肾功能', desc: '评估酸中毒与电解质', correct: true,
+              result: 'pH 7.15，HCO3- 10 mmol/L，血钾3.4，确诊中重度DKA。' },
+            { type: '用药', text: '立即静推大剂量胰岛素20U', desc: '强效降糖', correct: false, penalty: 2,
+              result: '胰岛素推注过快导致脑水肿风险及低钾性心律失常，病情恶化！' },
+            { type: '用药', text: '口服二甲双胍后回家多喝水', desc: '口服降糖', correct: false, penalty: 2,
+              result: '酸中毒持续加重，出现意识障碍！' }
+          ]
+        },
+        {
+          title: '第二步：规范化液体与胰岛素治疗',
+          options: [
+            { type: '用药', text: '大量生理盐水补液 + 小剂量胰岛素持续静滴 + 适时补钾', desc: 'DKA标准救治流程', correct: true,
+              result: '血糖平稳下降，酸中毒纠正，酮体转阴，康复出院！' },
+            { type: '用药', text: '立即输注5%葡萄糖液不补盐水', desc: '快速补水', correct: false, penalty: 2,
+              result: '高血糖持续加重，渗透性利尿导致低血容量休克！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'op', name: '急性有机磷农药中毒', dept: '急诊中毒', age: '48岁', sex: '男',
+      baseSev: 4, decaySec: 55,
+      complaint: '“喷洒农药后恶心呕吐、流口水、浑身肌肉抖，浑身汗湿。”',
+      exam: '意识模糊，瞳孔针尖样缩小，双肺满布湿啰音，大蒜味，胆碱酯酶320 U/L。',
+      nurseCorrectText: '有机磷中毒！立刻脱衣清洗皮肤、彻底洗胃，同时阿托品+氯解磷定解毒。',
+      nurseWrongText: '烦躁抽搐先打一针吗啡镇静，再慢慢化验。',
+      stages: [
+        {
+          title: '第一步：清除毒物与解毒',
+          options: [
+            { type: '急救', text: '脱去污染衣物清洗皮肤，彻底洗胃，同时阿托品+氯解磷定', desc: '切断吸收并解毒', correct: true,
+              result: '洗出大蒜味胃内容物，阿托品化顺利，肺部啰音减少。' },
+            { type: '用药', text: '肌注吗啡镇静缓解烦躁', desc: '镇静', correct: false, penalty: 3,
+              result: '吗啡抑制呼吸中枢，患者呼吸浅慢，险些窒息！' },
+            { type: '用药', text: '口服牛奶保护胃黏膜后继续观察', desc: '保守处理', correct: false, penalty: 2,
+              result: '毒物继续吸收，出现肌颤与肺水肿加重！' }
+          ]
+        },
+        {
+          title: '第二步：维持与重症监护',
+          options: [
+            { type: '急救', text: 'ICU监护，维持阿托品化，必要时血液灌流', desc: '防止反跳', correct: true,
+              result: '胆碱酯酶回升，症状控制，脱机康复出院！' },
+            { type: '用药', text: '症状好转立即停用全部阿托品', desc: '见好就收', correct: false, penalty: 3,
+              result: '发生反跳现象，再次肺水肿呼吸衰竭！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'anaphylaxis', name: '过敏性休克', dept: '急诊变态反应', age: '29岁', sex: '女',
+      baseSev: 4, decaySec: 45,
+      complaint: '“刚输上头孢几分钟就全身起疹子，喉咙发紧，头晕眼前发黑。”',
+      exam: 'BP 68/40 mmHg，HR 132次/分，声嘶，双肺哮鸣音，全身风团，意识淡漠。',
+      nurseCorrectText: '过敏性休克！立刻停药，首选大腿外侧肌注肾上腺素0.5mg，高流量吸氧并快速补液！',
+      nurseWrongText: '先口服一片氯雷他定抗过敏，观察半小时看看血压。',
+      stages: [
+        {
+          title: '第一步：一线救命处置',
+          options: [
+            { type: '急救', text: '停药，肌注肾上腺素0.5mg（大腿外侧）+高流量吸氧', desc: '过敏性休克首选药物', correct: true,
+              result: '注射后血压回升至96/60，喉头水肿减轻，哮鸣音减弱。' },
+            { type: '用药', text: '口服氯雷他定缓慢抗过敏', desc: '口服抗组胺', correct: false, penalty: 3,
+              result: '气道水肿迅速加重，出现严重喉梗阻，SpO2骤降！' },
+            { type: '用药', text: '只肌注地塞米松，不补液不用肾上腺素', desc: '激素处理', correct: false, penalty: 2,
+              result: '激素起效慢，循环仍处于休克状态，血压测不出！' }
+          ]
+        },
+        {
+          title: '第二步：循环支持与后续',
+          options: [
+            { type: '用药', text: '快速晶体液补液 + 糖皮质激素/抗组胺 + 监护', desc: '防双相反应', correct: true,
+              result: '循环稳定，皮疹消退，观察24小时无反复，康复出院！' },
+            { type: '用药', text: '血压上来后立即再次输注原头孢', desc: '继续抗感染', correct: false, penalty: 3,
+              result: '再次诱发严重过敏，心脏骤停！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'epiglottitis', name: '急性会厌炎', dept: '耳鼻喉急症', age: '41岁', sex: '男',
+      baseSev: 4, decaySec: 50,
+      complaint: '“嗓子剧痛、咽口水都难，流口水，吸气时喉咙像被堵住。”',
+      exam: '端坐呼吸，三凹征阳性，SpO2 88%，语音含糊，口咽部未见明显化脓。',
+      nurseCorrectText: '高度怀疑急性会厌炎窒息风险！保持半坐位吸氧，备好气管切开，静推激素+抗生素，千万别强行压舌板！',
+      nurseWrongText: '拿压舌板用力压住舌头仔细看下喉咙，再抽个血常规。',
+      stages: [
+        {
+          title: '第一步：气道优先处置',
+          options: [
+            { type: '急救', text: '半坐位吸氧，备气管切开/插管，静推激素+抗生素', desc: '防气道完全梗阻', correct: true,
+              result: '会厌水肿减轻，SpO2回升至95%，呼吸困难缓解。' },
+            { type: '检查', text: '强行用压舌板按压舌根查体', desc: '查看咽部', correct: false, penalty: 3,
+              result: '刺激诱发喉痉挛，会厌完全堵塞气道，窒息！' },
+            { type: '用药', text: '口服布洛芬含片后回家观察', desc: '普通咽炎处理', correct: false, penalty: 3,
+              result: '数分钟内出现吸气性呼吸困难加重，濒临窒息！' }
+          ]
+        },
+        {
+          title: '第二步：严密气道监护',
+          options: [
+            { type: '手术', text: '收入ICU严密监护，必要时紧急气管切开', desc: '保障气道', correct: true,
+              result: '水肿逐步消退，拔管后恢复良好，康复出院！' },
+            { type: '检查', text: '等第二天门诊做喉镜活检', desc: '择期检查', correct: false, penalty: 3,
+              result: '夜间突发气道完全梗阻，抢救失败！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'hyperkalemia', name: '高钾血症伴急性肾损伤', dept: '肾内科/急诊', age: '58岁', sex: '男',
+      baseSev: 4, decaySec: 55,
+      complaint: '“两天没怎么排尿，四肢发麻没力气，心慌。”',
+      exam: 'HR 48次/分，BP 138/82，血钾7.2 mmol/L，心电图示T波高尖、QRS增宽。',
+      nurseCorrectText: '血钾极高且有心脏毒性！立刻心电监护，首选10%葡萄糖酸钙静推稳定心肌，再降钾准备透析。',
+      nurseWrongText: '低钾才会没力气，先给患者口服补钾片或喝橙汁。',
+      stages: [
+        {
+          title: '第一步：对抗心肌毒性',
+          options: [
+            { type: '急救', text: '心电监护 + 10%葡萄糖酸钙静推稳定心肌膜', desc: '高钾危象一线处理', correct: true,
+              result: 'QRS波变窄，心率恢复至68次/分，心脏毒性暂时缓解。' },
+            { type: '用药', text: '口服氯化钾片补钾', desc: '按低钾处理', correct: false, penalty: 3,
+              result: '血钾进一步飙升，出现窦室传导及心脏骤停！' },
+            { type: '用药', text: '大量饮用橙汁补充维生素', desc: '饮食调理', correct: false, penalty: 3,
+              result: '橙汁高钾导致心律失常恶化！' }
+          ]
+        },
+        {
+          title: '第二步：促进钾排出',
+          options: [
+            { type: '急救', text: '胰岛素+葡萄糖静滴促钾转移，利尿并急诊血液透析', desc: '清除体内蓄积钾', correct: true,
+              result: '血钾降至4.6 mmol/L，肾功能改善，康复出院！' },
+            { type: '用药', text: '仅口服呋塞米一片不监测尿量和血钾', desc: '简单利尿', correct: false, penalty: 2,
+              result: '无尿状态下利尿无效，血钾再次升高！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'sepsis', name: '脓毒症休克', dept: 'ICU重症感染', age: '71岁', sex: '女',
+      baseSev: 4, decaySec: 55,
+      complaint: '“寒战高烧一天，后来人迷迷糊糊，尿也少了，皮肤花斑。”',
+      exam: 'BP 76/44 mmHg，HR 128次/分，RR 28次/分，乳酸4.6 mmol/L，皮肤湿冷花斑，既往糖尿病。',
+      nurseCorrectText: '脓毒症休克！1小时内留取血培养并应用广谱抗生素，同时快速补液和升压药维持灌注。',
+      nurseWrongText: '先吃退烧药把体温降到正常，等明天主治查房再决定抗生素。',
+      stages: [
+        {
+          title: '第一步：集束化初始治疗',
+          options: [
+            { type: '检查', text: '1小时内留取血培养，测乳酸，立即静滴广谱抗生素', desc: 'Sepsis 1小时集束', correct: true,
+              result: '血培养已送检，广谱抗生素覆盖，感染源初步控制。' },
+            { type: '用药', text: '仅口服布洛芬退热，观察体温变化', desc: '单纯退热', correct: false, penalty: 2,
+              result: '感染迅速扩散，乳酸升至6.8，意识进一步恶化！' }
+          ]
+        },
+        {
+          title: '第二步：循环复苏',
+          options: [
+            { type: '急救', text: '快速晶体液复苏 + 去甲肾上腺素维持MAP≥65，转ICU', desc: '液体与血管活性药', correct: true,
+              result: '血压稳定，乳酸下降，感染控制后康复出院！' },
+            { type: '用药', text: '只用升压药不补液，也不复查灌注', desc: '单用血管收缩', correct: false, penalty: 2,
+              result: '微循环灌注极差，多器官功能衰竭！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'compartment', name: '骨筋膜室综合征', dept: '创伤骨科', age: '27岁', sex: '男',
+      baseSev: 3, decaySec: 65,
+      complaint: '“小腿骨折打完石膏后越来越痛，吃止痛药都没用，脚趾发麻发白。”',
+      exam: '小腿明显肿胀紧绷，足趾苍白麻木，被动牵拉足趾剧痛，足背动脉搏动减弱。',
+      nurseCorrectText: '警惕骨筋膜室综合征！立即拆除石膏解除外压，急查肌酸激酶并准备切开减压，不能抬高患肢！',
+      nurseWrongText: '肿得厉害就垫高患肢、热敷促进血液循环，再加点强效止痛药。',
+      stages: [
+        {
+          title: '第一步：解除外压与评估',
+          options: [
+            { type: '急救', text: '立即完全拆除石膏，平放患肢，急查肌酸激酶/凝血', desc: '解除外部压迫并评估肌肉坏死', correct: true,
+              result: '拆除石膏后张力略减，但筋膜室内压力仍高，需尽快手术。' },
+            { type: '用药', text: '抬高患肢并局部热敷消肿', desc: '促进回流', correct: false, penalty: 2,
+              result: '抬高患肢降低动脉灌注压，热敷增加代谢耗氧，组织缺血加剧！' },
+            { type: '用药', text: '加大吗啡止痛继续石膏固定观察', desc: '镇痛观察', correct: false, penalty: 2,
+              result: '掩盖病情，出现肌肉坏死和肌红蛋白尿！' }
+          ]
+        },
+        {
+          title: '第二步：确定性减压',
+          options: [
+            { type: '手术', text: '急诊筋膜切开减压术 + 甘露醇/碱化尿液', desc: '挽救肢体', correct: true,
+              result: '彻底减压后足背动脉搏动恢复，避免截肢，康复出院！' },
+            { type: '用药', text: '继续保守石膏固定，等一周后复查', desc: '保守治疗', correct: false, penalty: 3,
+              result: '不可逆缺血性肌挛缩/截肢风险，病情危重！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'cap', name: '社区获得性肺炎', dept: '呼吸内科', age: '53岁', sex: '男',
+      baseSev: 2, decaySec: 72,
+      complaint: '“高烧3天，咳黄脓痰，呼吸有点急。”',
+      exam: 'T 39.2℃，RR 26次/分，SpO2 90%，右下肺可闻及湿啰音，血压正常。',
+      nurseCorrectText: '建议查胸片/CT、血常规CRP/PCT和血气，然后用β内酰胺+呼吸喹诺酮抗感染并吸氧。',
+      nurseWrongText: '就是普通感冒，开点强力止咳药把咳嗽压住就行，不用拍片。',
+      stages: [
+        {
+          title: '第一步：明确感染与严重度',
+          options: [
+            { type: '检查', text: '胸部CT/胸片 + 血常规CRP/PCT + 血气分析', desc: '评估肺炎范围与氧合', correct: true,
+              result: '右下肺大片实变，PCT明显升高，SpO2 90%，确诊社区获得性肺炎。' },
+            { type: '用药', text: '只开强效中枢镇咳药掩盖症状', desc: '对症止咳', correct: false, penalty: 1,
+              result: '痰液引流不畅，感染范围扩大，氧合下降！' }
+          ]
+        },
+        {
+          title: '第二步：抗感染与呼吸支持',
+          options: [
+            { type: '用药', text: 'β内酰胺类+呼吸喹诺酮抗感染，低流量吸氧', desc: '覆盖常见病原体', correct: true,
+              result: '体温下降，炎症吸收，SpO2恢复98%，康复出院！' },
+            { type: '用药', text: '只口服板蓝根/抗病毒冲剂，不用抗生素', desc: '按病毒感冒处理', correct: false, penalty: 2,
+              result: '细菌感染扩散，发展为脓毒症！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'appendicitis', name: '急性化脓性阑尾炎', dept: '普通外科', age: '22岁', sex: '男',
+      baseSev: 2, decaySec: 70,
+      complaint: '“12小时前开始上腹隐痛，后来转移到右下腹持续疼痛，恶心低热。”',
+      exam: 'T 38.1℃，麦氏点固定压痛、反跳痛，血常规白细胞14.8×10⁹/L，超声见肿大阑尾。',
+      nurseCorrectText: '典型转移性右下腹痛！血象和超声支持急性阑尾炎，建议腹腔镜阑尾切除。',
+      nurseWrongText: '应该是便秘胀气，用开塞露灌肠再热敷右下腹就行。',
+      stages: [
+        {
+          title: '第一步：确认诊断',
+          options: [
+            { type: '检查', text: '血常规 + 腹部超声/CT', desc: '明确阑尾炎症', correct: true,
+              result: '超声示阑尾直径11mm、壁增厚周围积液，确诊急性化脓性阑尾炎。' },
+            { type: '用药', text: '开塞露灌肠+局部热敷', desc: '通便排气', correct: false, penalty: 2,
+              result: '热敷加速炎症扩散，腹痛加剧并出现腹膜刺激征！' }
+          ]
+        },
+        {
+          title: '第二步：根治处理',
+          options: [
+            { type: '手术', text: '腹腔镜阑尾切除术 + 围术期抗感染', desc: '微创切除病灶', correct: true,
+              result: '手术顺利切除化脓阑尾，术后恢复快，康复出院！' },
+            { type: '用药', text: '仅口服止痛片让患者回家', desc: '单纯止痛', correct: false, penalty: 3,
+              result: '阑尾穿孔导致弥漫性腹膜炎、感染性休克！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'febrile_seizure', name: '小儿热性惊厥', dept: '儿科急诊', age: '2岁', sex: '女',
+      baseSev: 2, decaySec: 78,
+      complaint: '“发烧39.5℃，刚才突然四肢抽搐、翻白眼约1分钟，现在有点迷糊。”',
+      exam: 'T 39.3℃，神志渐清，咽部充血，颈软无抵抗，心肺正常，指血糖5.6 mmol/L。',
+      nurseCorrectText: '先侧卧防误吸、吸氧、测血糖，评估是否单纯热性惊厥；退热补液并观察，不要强行塞东西进嘴。',
+      nurseWrongText: '赶紧用力按住手脚，往嘴里塞筷子防咬舌头，再长期吃抗癫痫药。',
+      stages: [
+        {
+          title: '第一步：惊厥现场评估与安全',
+          options: [
+            { type: '急救', text: '侧卧防误吸、吸氧、测血糖，查脑膜刺激征', desc: '保持气道通畅并排除低血糖/脑膜炎', correct: true,
+              result: '抽搐已自行停止，血糖正常，颈软，考虑单纯型热性惊厥。' },
+            { type: '急救', text: '强行按压四肢并往嘴里塞硬物', desc: '防舌咬伤', correct: false, penalty: 1,
+              result: '造成口腔损伤及误吸风险，患儿哭闹缺氧！' }
+          ]
+        },
+        {
+          title: '第二步：退热与宣教',
+          options: [
+            { type: '用药', text: '对乙酰氨基酚退热、补液，家长宣教并留观', desc: '对症与防复发', correct: true,
+              result: '体温降至37.8℃，精神恢复，康复出院！' },
+            { type: '用药', text: '常规长期口服丙戊酸钠抗癫痫', desc: '预防再发', correct: false, penalty: 1,
+              result: '单纯热性惊厥无需长期抗癫痫，过度用药且未处理发热！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'gastroenteritis', name: '急性胃肠炎伴轻度脱水', dept: '消化内科/门诊', age: '31岁', sex: '男',
+      baseSev: 1, decaySec: 90,
+      complaint: '“昨晚吃了不干净外卖，今天呕吐两次、拉水样便六次，口渴尿少。”',
+      exam: 'T 37.6℃，BP 108/68 mmHg，皮肤弹性尚可，腹软无压痛，肠鸣音活跃。',
+      nurseCorrectText: '先查便常规和电解质评估脱水程度，首选口服补液盐或静脉补液，清淡饮食，别乱用强效止泻药。',
+      nurseWrongText: '拉肚子直接用大剂量洛哌丁胺把大便止住，再加两联抗生素。',
+      stages: [
+        {
+          title: '第一步：评估脱水与病因',
+          options: [
+            { type: '检查', text: '便常规+隐血 + 血电解质', desc: '排查侵袭性感染及电解质紊乱', correct: true,
+              result: '便常规白细胞少许，电解质轻度低钠，评估为轻度等渗脱水。' },
+            { type: '用药', text: '立即静脉推注地塞米松+强效止泻', desc: '快速止泻消炎', correct: false, penalty: 1,
+              result: '毒素滞留肠道，腹胀发热加重！' }
+          ]
+        },
+        {
+          title: '第二步：补液与对症',
+          options: [
+            { type: '用药', text: '口服补液盐III/静脉补液，清淡饮食，必要时蒙脱石', desc: '纠正脱水', correct: true,
+              result: '尿量恢复，腹泻减少，康复出院！' },
+            { type: '用药', text: '大剂量洛哌丁胺强行止泻 + 滥用两种抗生素', desc: '强行止泻', correct: false, penalty: 1,
+              result: '肠道毒素吸收增多，高热腹痛，病情加重！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'uri', name: '急性上呼吸道感染', dept: '全科门诊', age: '19岁', sex: '女',
+      baseSev: 1, decaySec: 100,
+      complaint: '“咽痛、流清鼻涕两天，低烧37.8℃，没有胸闷气短。”',
+      exam: '咽部轻度充血，扁桃体无化脓，双肺呼吸音清，血氧99%。',
+      nurseCorrectText: '多为病毒性上感，建议查血常规/CRP评估，对症退热补液休息，不需要抗生素和激素。',
+      nurseWrongText: '直接上三联广谱抗生素+激素静滴，好得快。',
+      stages: [
+        {
+          title: '第一步：合理评估',
+          options: [
+            { type: '检查', text: '血常规+CRP，结合查体评估', desc: '区分病毒与细菌', correct: true,
+              result: '白细胞正常，CRP不高，符合病毒性上呼吸道感染。' },
+            { type: '用药', text: '直接静滴广谱抗生素+地塞米松', desc: '强效消炎', correct: false, penalty: 1,
+              result: '抗生素滥用且无指征使用激素，掩盖病情！' }
+          ]
+        },
+        {
+          title: '第二步：对症处理',
+          options: [
+            { type: '用药', text: '对症退热补液休息，嘱异常及时复诊', desc: '自限性疾病管理', correct: true,
+              result: '3天后症状消退，康复出院！' },
+            { type: '急救', text: '收住ICU行气管插管', desc: '过度医疗', correct: false, penalty: 1,
+              result: '无指征插管造成气道损伤及感染风险！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'ectopic', name: '异位妊娠破裂出血', dept: '妇产科急症', age: '28岁', sex: '女',
+      baseSev: 4, decaySec: 46,
+      complaint: '“停经6周，刚才突然下腹撕裂样剧痛，眼前发黑差点晕倒。”',
+      exam: 'BP 78/46 mmHg，HR 126次/分，面色苍白，下腹压痛反跳痛，尿hCG阳性，后穹窿穿刺抽出不凝血。',
+      nurseCorrectText: '宫外孕破裂腹腔内大出血休克！立刻建两路静脉通道抗休克、备血，同时急诊手术止血！',
+      nurseWrongText: '痛经可能性大，先开点布洛芬止痛，明天门诊复查B超。',
+      stages: [
+        {
+          title: '第一步：抗休克与快速确诊',
+          options: [
+            { type: '急救', text: '建立双静脉通道快速补液抗休克 + 床旁B超/后穹窿穿刺', desc: '抢救生命同时确诊', correct: true,
+              result: '后穹窿穿出不凝血，B超示附件区包块及盆腔积液，确诊宫外孕破裂。' },
+            { type: '用药', text: '口服布洛芬止痛并让患者回家休息', desc: '按痛经处理', correct: false, penalty: 3,
+              result: '腹腔内持续出血，失血性休克加重，意识丧失！' }
+          ]
+        },
+        {
+          title: '第二步：急诊止血手术',
+          options: [
+            { type: '手术', text: '立即急诊腹腔镜探查止血/患侧输卵管切除或开窗', desc: '控制出血源', correct: true,
+              result: '迅速钳夹止血并清除积血，输血后循环稳定，康复出院！' },
+            { type: '检查', text: '等血HCG结果出来再决定是否手术', desc: '等待化验', correct: false, penalty: 3,
+              result: '等待期间出血不止，出现DIC及失血性心跳骤停！' }
+          ]
+        }
+      ]
+    },
+    // ======== 新增14个病例 ========
+    {
+      id: 'pancreatitis', name: '急性重症胰腺炎', dept: '消化/普外急症', age: '45岁', sex: '男',
+      baseSev: 3, decaySec: 65,
+      complaint: '“昨晚聚餐喝酒吃大餐，凌晨开始上腹刀割样剧痛，向腰背部放射，吐了多次。”',
+      exam: 'T 38.2℃，BP 112/70，上腹压痛明显，血淀粉酶/脂肪酶明显升高，CT示胰腺肿胀渗出。',
+      nurseCorrectText: '重症胰腺炎风险！应禁食禁水、补液、镇痛抑酸抑酶，完善CT严重度评分并监测器官功能。',
+      nurseWrongText: '胃痉挛而已，吃点解痉止痛药再喝点稀粥养胃就行。',
+      stages: [
+        {
+          title: '第一步：诊断与危险评估',
+          options: [
+            { type: '检查', text: '血淀粉酶脂肪酶、腹部增强CT、血气及钙/CRP', desc: '明确诊断与重症评分', correct: true,
+              result: '增强CT示胰腺坏死渗出，CRP明显升高，确诊急性重症胰腺炎。' },
+            { type: '用药', text: '口服普通胃药后进食流质', desc: '按胃病处理', correct: false, penalty: 2,
+              result: '进食刺激胰液分泌，腹痛腹胀急剧加重！' }
+          ]
+        },
+        {
+          title: '第二步：综合救治',
+          options: [
+            { type: '急救', text: '禁食胃肠减压、积极液体复苏、抑酸抑酶镇痛并转ICU监护', desc: '重症胰腺炎规范治疗', correct: true,
+              result: '腹痛缓解，器官功能稳定，逐步恢复饮食，康复出院！' },
+            { type: '用药', text: '大量吗啡止痛后让患者回家', desc: '单纯镇痛', correct: false, penalty: 3,
+              result: '出现休克及ARDS，多器官功能衰竭！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'asthma', name: '重症哮喘急性发作', dept: '呼吸急症', age: '23岁', sex: '女',
+      baseSev: 3, decaySec: 60,
+      complaint: '“接触花粉后喘息加重2小时，说话只能一个字一个字蹦，喷沙丁胺醇效果变差。”',
+      exam: '端坐呼吸，RR 32次/分，SpO2 88%，双肺满布哮鸣音，奇脉，既往哮喘史。',
+      nurseCorrectText: '重症哮喘！立即吸氧、持续雾化SABA+异丙托溴铵，尽早系统应用糖皮质激素，必要时无创通气。',
+      nurseWrongText: '用β受体阻滞剂减慢心率，再口服一点抗生素即可。',
+      stages: [
+        {
+          title: '第一步：紧急支气管舒张与激素',
+          options: [
+            { type: '急救', text: '高流量吸氧 + 持续雾化沙丁胺醇/异丙托溴铵 + 静推甲强龙', desc: '解痉抗炎一线', correct: true,
+              result: '喘息稍缓解，SpO2升至92%，但呼吸仍费力，需密切监护。' },
+            { type: '用药', text: '口服普萘洛尔减慢心率', desc: '控制心动过速', correct: false, penalty: 3,
+              result: 'β阻滞剂诱发支气管痉挛，呼吸骤停！' }
+          ]
+        },
+        {
+          title: '第二步：呼吸支持与维持',
+          options: [
+            { type: '用药', text: '硫酸镁静滴、联合激素与支气管舒张剂，必要时气管插管', desc: '重症哮喘阶梯治疗', correct: true,
+              result: '哮鸣音明显减少，氧合改善，转入普通病房后康复出院！' },
+            { type: '用药', text: '让患者平卧休息不加氧', desc: '减少活动', correct: false, penalty: 3,
+              result: '平卧加重呼吸困难，意识丧失！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'foreign_body', name: '小儿气道异物窒息', dept: '儿科急诊/耳鼻喉', age: '3岁', sex: '男',
+      baseSev: 4, decaySec: 42,
+      complaint: '“吃花生时突然剧烈呛咳，随后说不出话，嘴唇发紫。”',
+      exam: '烦躁，吸气性呼吸困难，三凹征明显，SpO2 76%，双肺呼吸音不对称。',
+      nurseCorrectText: '完全/严重气道异物梗阻！立即海姆立克急救，同时备喉镜/支气管镜取出异物！',
+      nurseWrongText: '先喝大口醋把花生软化，再拍背慢慢咳出来。',
+      stages: [
+        {
+          title: '第一步：现场解除梗阻',
+          options: [
+            { type: '急救', text: '立即海姆立克腹部冲击法 + 高流量吸氧，准备支气管镜', desc: '黄金4分钟', correct: true,
+              result: '冲出部分花生碎，SpO2回升至90%，但仍需镜下清理残余异物。' },
+            { type: '用药', text: '喝醋软化并让患儿平卧观察', desc: '民间偏方', correct: false, penalty: 3,
+              result: '异物完全堵塞气道，心跳呼吸停止！' }
+          ]
+        },
+        {
+          title: '第二步：镜下取异物',
+          options: [
+            { type: '手术', text: '急诊硬质/纤维支气管镜取出残余异物并抗炎观察', desc: '彻底解除梗阻', correct: true,
+              result: '成功取出花生碎，肺部复张良好，康复出院！' },
+            { type: '检查', text: '预约明天胸部CT再决定', desc: '等待检查', correct: false, penalty: 3,
+              result: '残余异物移位致全气道梗阻，抢救失败！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'heatstroke', name: '热射病（重症中暑）', dept: '急诊重症', age: '56岁', sex: '男',
+      baseSev: 4, decaySec: 48,
+      complaint: '“高温户外干活后突然晕倒，皮肤滚烫但没汗，胡言乱语。”',
+      exam: '核心体温41.2℃，BP 96/60，意识障碍，皮肤干热，双瞳孔等大，抽搐一次。',
+      nurseCorrectText: '典型热射病！最关键最优先是快速物理降温（冰水浸浴/蒸发降温）到39℃以下，同时补液防DIC。',
+      nurseWrongText: '中暑先盖厚被子捂汗，再喝热水发汗散热。',
+      stages: [
+        {
+          title: '第一步：快速核心降温',
+          options: [
+            { type: '急救', text: '立即转移阴凉处，脱衣，冰水擦浴/冰敷大血管，目标30分钟内降至39℃以下', desc: '降温速度决定预后', correct: true,
+              result: '体温降至38.6℃，抽搐停止，意识逐渐转清。' },
+            { type: '用药', text: '盖被子捂汗并喂热姜汤', desc: '传统发汗', correct: false, penalty: 3,
+              result: '散热受阻，核心体温飙升至42.5℃，多器官衰竭！' }
+          ]
+        },
+        {
+          title: '第二步：液体复苏与器官保护',
+          options: [
+            { type: '急救', text: '建立静脉通道补液，监测凝血/肝肾功能/电解质，防治DIC和脑水肿', desc: 'ICU综合支持', correct: true,
+              result: '体温稳定，凝血与肾功能恢复，康复出院！' },
+            { type: '用药', text: '只口服藿香正气水不采取物理降温', desc: '普通中暑处理', correct: false, penalty: 2,
+              result: '持续高热导致不可逆脑损伤，病情危重！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'co_poison', name: '急性一氧化碳中毒', dept: '急诊中毒', age: '35岁', sex: '女',
+      baseSev: 4, decaySec: 52,
+      complaint: '“冬天屋里烧炭取暖，家人发现时头痛头晕、恶心，随后昏倒。”',
+      exam: '口唇呈樱桃红色，意识模糊，SpO2 94%（普通血氧仪假性正常），碳氧血红蛋白38%。',
+      nurseCorrectText: '一氧化碳中毒！立即脱离现场、高流量吸氧，尽快高压氧治疗，警惕迟发脑病。',
+      nurseWrongText: '开窗吹吹风喝点糖水就行，普通吸氧没必要高压氧。',
+      stages: [
+        {
+          title: '第一步：脱离毒源与高氧',
+          options: [
+            { type: '急救', text: '立即脱离现场、高流量面罩吸氧，评估意识与COHb', desc: '阻断继续吸入并加速解离', correct: true,
+              result: '患者脱离环境，高流量吸氧后意识好转，COHb下降至22%。' },
+            { type: '用药', text: '留在密闭房间继续吸普通空气观察', desc: '原地观察', correct: false, penalty: 3,
+              result: '持续吸入CO，昏迷加深，呼吸抑制！' }
+          ]
+        },
+        {
+          title: '第二步：高压氧与脑保护',
+          options: [
+            { type: '急救', text: '尽快高压氧舱治疗 + 脱水减轻脑水肿，监护生命体征', desc: '预防迟发性脑病', correct: true,
+              result: '高压氧后完全清醒，随访无迟发脑病，康复出院！' },
+            { type: '用药', text: '清醒后立即拒绝治疗回家', desc: '自行离院', correct: false, penalty: 2,
+              result: '2天后出现迟发性脑病，认知障碍加重！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'acute_hf', name: '急性左心衰竭/肺水肿', dept: '心血管急症', age: '74岁', sex: '男',
+      baseSev: 4, decaySec: 50,
+      complaint: '“夜间突然憋醒，不能平躺，咳大量粉红色泡沫痰，大汗。”',
+      exam: 'BP 176/98，HR 118，RR 32，端坐呼吸，双肺满布湿啰音，SpO2 84%，既往高血压冠心病。',
+      nurseCorrectText: '急性左心衰肺水肿！立即端坐位双腿下垂、高流量吸氧（必要时无创CPAP），静推呋塞米、硝酸甘油扩血管及吗啡镇静。',
+      nurseWrongText: '让患者平躺下来，快速大量输生理盐水缓解不适。',
+      stages: [
+        {
+          title: '第一步：体位、氧疗与减轻前负荷',
+          options: [
+            { type: '急救', text: '端坐位双腿下垂、高流量吸氧，静注呋塞米+硝酸甘油', desc: '强心利尿扩血管降前负荷', correct: true,
+              result: '泡沫痰减少，SpO2升至92%，呼吸窘迫缓解。' },
+            { type: '用药', text: '让患者平卧并快速静脉输注生理盐水', desc: '平卧补液', correct: false, penalty: 3,
+              result: '回心血量剧增，肺水肿加重，窒息！' }
+          ]
+        },
+        {
+          title: '第二步：稳定与后续',
+          options: [
+            { type: '急救', text: '无创通气支持，查找诱因（心电/心衰标志物），控制血压', desc: '综合心衰救治', correct: true,
+              result: '肺水肿消退，生命体征稳定，康复出院！' },
+            { type: '用药', text: '立刻停用所有心血管药并让患者下床活动', desc: '自行恢复', correct: false, penalty: 3,
+              result: '再次急性发作，心源性休克！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'status_epilepticus', name: '癫痫持续状态', dept: '神经内科急症', age: '32岁', sex: '男',
+      baseSev: 4, decaySec: 48,
+      complaint: '“反复全身抽搐超过10分钟，意识一直没恢复，家人有癫痫史。”',
+      exam: '双眼上翻、口吐白沫、四肢强直阵挛，SpO2 86%，BP 152/90，指血糖5.4。',
+      nurseCorrectText: '癫痫持续状态！立即侧卧吸氧防误吸，首选地西泮静推或肌注咪达唑仑终止发作，之后推注抗癫痫药维持。',
+      nurseWrongText: '按住四肢往嘴里塞毛巾，等他自己抽完再看。',
+      stages: [
+        {
+          title: '第一步：终止发作',
+          options: [
+            { type: '急救', text: '保持气道通畅吸氧，立即静推地西泮（或咪达唑仑）并备插管', desc: '5分钟内控制发作', correct: true,
+              result: '静推地西泮后抽搐停止，SpO2回升至95%，意识仍模糊。' },
+            { type: '用药', text: '强行撬嘴塞硬物并喂水', desc: '防咬舌', correct: false, penalty: 3,
+              result: '误吸导致窒息，抽搐持续加重！' }
+          ]
+        },
+        {
+          title: '第二步：维持防复发',
+          options: [
+            { type: '用药', text: '静脉滴注丙戊酸钠/左乙拉西坦，查头颅CT/电解质/脑电图', desc: '查找病因并防复发', correct: true,
+              result: '未再抽搐，头颅CT无出血，神志转清，康复出院！' },
+            { type: '用药', text: '抽搐停后立刻出院不服药', desc: '停止治疗', correct: false, penalty: 2,
+              result: '再发持续抽搐导致脑缺氧损伤！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'strangulated_bowel', name: '绞窄性肠梗阻', dept: '普通外科急症', age: '66岁', sex: '女',
+      baseSev: 3, decaySec: 62,
+      complaint: '“腹痛腹胀伴呕吐两天，停止排气排便，刚才变成持续性剧痛，发热。”',
+      exam: 'T 38.5℃，BP 104/66，全腹膨隆压痛反跳痛，肠鸣音减弱，CT示肠管扩张积液伴肠壁强化减弱。',
+      nurseCorrectText: '警惕绞窄性肠梗阻！禁食胃肠减压、补液抗感染，同时尽快急诊手术剖腹探查防肠坏死穿孔。',
+      nurseWrongText: '便秘灌肠开塞露就能通，不需要禁食和手术。',
+      stages: [
+        {
+          title: '第一步：减压与病情评估',
+          options: [
+            { type: '急救', text: '禁食、胃肠减压、静脉补液抗感染，急查乳酸和腹部CT', desc: '防止肠坏死穿孔', correct: true,
+              result: '胃管引出大量暗红液体，CT提示局部肠壁缺血，需紧急手术。' },
+            { type: '用药', text: '口服泻药和灌肠促进排便', desc: '强行通便', correct: false, penalty: 3,
+              result: '肠管张力增高导致穿孔，弥漫性腹膜炎！' }
+          ]
+        },
+        {
+          title: '第二步：手术解除梗阻',
+          options: [
+            { type: '手术', text: '急诊剖腹探查，解除梗阻并切除坏死肠段', desc: '抢救肠管', correct: true,
+              result: '切除坏死小肠并吻合，术后恢复顺利，康复出院！' },
+            { type: '用药', text: '继续保守观察不手术', desc: '推迟手术', correct: false, penalty: 3,
+              result: '肠坏死毒素吸收，脓毒性休克死亡！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'renal_colic', name: '输尿管结石伴肾绞痛感染', dept: '泌尿外科/急诊', age: '40岁', sex: '男',
+      baseSev: 2, decaySec: 72,
+      complaint: '“突发右侧腰腹刀割样绞痛，向会阴部放射，伴恶心，尿色发红，有点低烧。”',
+      exam: 'T 38.0℃，右肾区叩击痛明显，尿常规红细胞满视野、白细胞阳性，泌尿系B超示右输尿管结石伴轻度积水。',
+      nurseCorrectText: '肾绞痛合并尿路感染！先查血常规/肾功能，解痉镇痛（NSAIDs/间苯三酚）并抗感染，梗阻感染重需引流。',
+      nurseWrongText: '腰疼按腰肌劳损处理，贴膏药热敷，不用管尿路感染。',
+      stages: [
+        {
+          title: '第一步：评估与对症',
+          options: [
+            { type: '检查', text: '血常规/肾功能/尿培养，泌尿系B超或CT', desc: '评估结石梗阻与感染', correct: true,
+              result: '白细胞升高，肾功能正常，结石6mm伴轻度积水，尿路感染明确。' },
+            { type: '用药', text: '只贴止痛膏药不检查尿液', desc: '按肌肉劳损', correct: false, penalty: 1,
+              result: '感染进展，出现寒战高热！' }
+          ]
+        },
+        {
+          title: '第二步：解痉抗感染与排石',
+          options: [
+            { type: '用药', text: 'NSAIDs/解痉药止痛 + 抗生素抗感染 + 多饮水促排石（梗阻重则支架引流）', desc: '解除痉挛控制感染', correct: true,
+              result: '疼痛缓解，感染控制，结石顺利排出，康复出院！' },
+            { type: '用药', text: '大剂量阿托品不管感染直接回家', desc: '仅解痉', correct: false, penalty: 2,
+              result: '尿源性脓毒症风险增加，病情加重！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'hypoglycemia', name: '严重低血糖昏迷', dept: '内分泌急症', age: '63岁', sex: '男',
+      baseSev: 4, decaySec: 46,
+      complaint: '“糖尿病打胰岛素后没吃饭，突然出冷汗、手抖，然后叫不醒了。”',
+      exam: '昏迷，皮肤湿冷，HR 112，BP 130/80，指血糖1.9 mmol/L，病理征阴性。',
+      nurseCorrectText: '低血糖昏迷！立即静脉推注50%葡萄糖40-60ml，清醒后进食碳水并复查血糖，排查胰岛素过量。',
+      nurseWrongText: '糖尿病昏迷肯定是酮症酸中毒，直接静脉推大剂量胰岛素。',
+      stages: [
+        {
+          title: '第一步：快速升糖',
+          options: [
+            { type: '急救', text: '立即静推50%葡萄糖40-60ml，保持气道通畅并心电监护', desc: '纠正低血糖脑缺糖', correct: true,
+              result: '推糖后数分钟患者清醒，复测血糖5.6 mmol/L。' },
+            { type: '用药', text: '静推大剂量胰岛素降糖', desc: '按高血糖处理', correct: false, penalty: 3,
+              result: '血糖进一步下降，不可逆脑损伤！' }
+          ]
+        },
+        {
+          title: '第二步：维持与宣教',
+          options: [
+            { type: '用药', text: '让患者进食碳水化合物，调整降糖方案并留观复查血糖', desc: '防止再次低血糖', correct: true,
+              result: '血糖稳定，无神经后遗症，康复出院！' },
+            { type: '用药', text: '清醒后立即让患者按原剂量打胰岛素出院', desc: '不调整方案', correct: false, penalty: 2,
+              result: '回家后再次严重低血糖昏迷！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'sah', name: '蛛网膜下腔出血', dept: '神经外科急症', age: '54岁', sex: '女',
+      baseSev: 4, decaySec: 52,
+      complaint: '“情绪激动时突然剧烈头痛像被雷劈一样，恶心呕吐，脖子僵硬。”',
+      exam: 'BP 182/105，神志清但痛苦貌，颈项强直，克氏征阳性，头颅CT示基底池高密度影。',
+      nurseCorrectText: '典型蛛网膜下腔出血！绝对卧床、镇痛镇静、控制血压，尽快CTA/DSA查动脉瘤并联系神经外科夹闭/栓塞。',
+      nurseWrongText: '偏头痛发作，吃点布洛芬回家睡一觉就好了。',
+      stages: [
+        {
+          title: '第一步：制动与再出血预防',
+          options: [
+            { type: '急救', text: '绝对卧床安静，镇痛镇静，控制血压，急查头颅CT/CTA', desc: '防止再出血', correct: true,
+              result: 'CT证实SAH，CTA提示前交通动脉瘤，生命体征渐稳。' },
+            { type: '用药', text: '让患者坐起活动并大量饮水', desc: '缓解头痛', correct: false, penalty: 3,
+              result: '活动诱发再出血，意识障碍加深！' }
+          ]
+        },
+        {
+          title: '第二步：处理动脉瘤',
+          options: [
+            { type: '手术', text: '急诊神经外科会诊，行介入栓塞或开颅动脉瘤夹闭术', desc: '消除再出血源', correct: true,
+              result: '动脉瘤成功栓塞，病情平稳，康复出院！' },
+            { type: '检查', text: '等一周后再复查考虑治疗', desc: '拖延处理', correct: false, penalty: 3,
+              result: '住院期间再出血并脑疝，抢救无效！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'spleen_rupture', name: '外伤性脾破裂失血性休克', dept: '创伤外科/普外', age: '30岁', sex: '男',
+      baseSev: 4, decaySec: 44,
+      complaint: '“骑车摔倒左上腹撞到车把，当时还能走，一小时后肚子越来越痛、头晕心慌。”',
+      exam: 'BP 82/48，HR 128，面色苍白，左季肋区压痛，腹腔积液，诊断性腹腔穿刺抽出不凝血。',
+      nurseCorrectText: '外伤性脾破裂腹腔内大出血休克！立刻双通道补液配血，急诊剖腹探查脾切除/保脾止血！',
+      nurseWrongText: '肚子痛先开点止痛药做个热敷，等明天白天再安排B超。',
+      stages: [
+        {
+          title: '第一步：抗休克与快速评估',
+          options: [
+            { type: '急救', text: '快速双静脉通道补液、备血，急诊床旁B超/腹穿，通知手术室', desc: '抢救失血性休克', correct: true,
+              result: '腹穿抽出不凝血，B超示脾周大量积血，已配血准备手术。' },
+            { type: '用药', text: '口服止痛片并让患者自行步行去拍片', desc: '延误处理', correct: false, penalty: 3,
+              result: '步行加重出血，晕厥休克！' }
+          ]
+        },
+        {
+          title: '第二步：手术止血',
+          options: [
+            { type: '手术', text: '立即急诊剖腹探查，脾切除或缝合止血并输血', desc: '控制出血', correct: true,
+              result: '术中止血成功，输血后血压稳定，康复出院！' },
+            { type: '检查', text: '保守观察不手术也不输血', desc: '等待自愈', correct: false, penalty: 3,
+              result: '持续失血致失血性休克死亡！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'croup', name: '小儿急性喉炎（犬吠样咳）', dept: '儿科急诊', age: '4岁', sex: '男',
+      baseSev: 3, decaySec: 65,
+      complaint: '“感冒后声音嘶哑，夜里突然咳嗽像小狗叫，吸气时喉咙有哨声。”',
+      exam: 'T 38.4℃，哭闹，吸气性喉鸣，轻度三凹征，SpO2 92%，双肺呼吸音对称。',
+      nurseCorrectText: '急性喉炎喉梗阻！保持安静、吸氧、雾化布地奈德，口服/静推地塞米松，备好气管切开防窒息。',
+      nurseWrongText: '就是普通感冒咳嗽，喂点止咳糖浆，让孩子大哭把痰咳出来。',
+      stages: [
+        {
+          title: '第一步：缓解喉水肿',
+          options: [
+            { type: '急救', text: '保持安静避免哭闹、吸氧，雾化布地奈德 + 口服地塞米松', desc: '减轻喉头水肿', correct: true,
+              result: '喉鸣减轻，三凹征好转，SpO2升至96%。' },
+            { type: '用药', text: '让孩子剧烈哭闹配合强行按压喂药', desc: '强行服药', correct: false, penalty: 2,
+              result: '哭闹加重喉头水肿，出现严重吸气困难！' }
+          ]
+        },
+        {
+          title: '第二步：监护与必要时气道干预',
+          options: [
+            { type: '手术', text: '留观吸氧雾化，若喉梗阻加重则立即气管插管/切开', desc: '保障气道安全', correct: true,
+              result: '水肿渐消，未再加重，康复出院！' },
+            { type: '用药', text: '回家自行观察不吃药', desc: '回家休息', correct: false, penalty: 3,
+              result: '夜间喉梗阻加重窒息，送医不及时！' }
+          ]
+        }
+      ]
+    },
+    {
+      id: 'cellulitis', name: '急性丹毒/蜂窝织炎', dept: '皮肤/感染门诊', age: '57岁', sex: '女',
+      baseSev: 1, decaySec: 85,
+      complaint: '“右脚趾间有脚气，昨天开始右小腿红肿热痛，范围扩大，低烧。”',
+      exam: 'T 37.9℃，右小腿片状鲜红肿胀、边界清楚、皮温高，足背动脉搏动好，无脓肿波动感。',
+      nurseCorrectText: '丹毒/蜂窝织炎！抬高患肢，查血常规CRP，针对链球菌/葡萄球菌口服或静脉抗生素，控制脚气诱因。',
+      nurseWrongText: '用热水烫洗加激素药膏涂抹，不消炎也不用抗生素。',
+      stages: [
+        {
+          title: '第一步：评估感染严重度',
+          options: [
+            { type: '检查', text: '血常规/CRP，评估有无脓毒症及深部脓肿', desc: '判断口服还是静脉抗感染', correct: true,
+              result: '白细胞轻度升高，CRP 42，无脓肿及低血压，适合口服/门诊抗感染。' },
+            { type: '用药', text: '热水烫洗并用激素药膏', desc: '偏方处理', correct: false, penalty: 1,
+              result: '感染扩散，红肿范围扩大伴高热！' }
+          ]
+        },
+        {
+          title: '第二步：抗感染与护理',
+          options: [
+            { type: '用药', text: '青霉素/头孢类抗生素抗感染，患肢抬高，治疗足癣', desc: '针对病原体', correct: true,
+              result: '红肿消退，体温正常，康复出院！' },
+            { type: '急救', text: '直接切开红肿部位引流', desc: '盲目切开', correct: false, penalty: 2,
+              result: '无脓肿切开导致感染扩散加重！' }
+          ]
+        }
+      ]
+    }
+  ];
+
+  const state = {
+    phase: 'setup',
+    diffKey: 'normal',
+    diff: DIFFICULTIES.normal,
+    timeLeft: 250,
+    score: 0,
+    beds: [],
+    selectedBed: null,
+    casePool: [],
+    poolIndex: 0,
+    cured: 0,
+    dead: 0,
+    admitted: 0,
+    spawnTimer: 2.5,
+    lastTime: performance.now()
+  };
+
+  const bedsGrid = document.getElementById('beds-grid');
+  const consultTitle = document.getElementById('consult-title');
+  const consultSevBadge = document.getElementById('consult-sev-badge');
+  const consultBody = document.getElementById('consult-body');
+  const hudTime = document.getElementById('hud-time');
+  const hudScore = document.getElementById('hud-score');
+  const hudDiff = document.getElementById('hud-diff');
+  const bedSummary = document.getElementById('bed-summary');
+  const overlay = document.getElementById('overlay');
+  const modalBox = document.getElementById('modal-box');
+
+  function shuffle(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function sevLabel(s) {
+    if (s <= 1) return '轻症';
+    if (s === 2) return '中度';
+    if (s === 3) return '重症';
+    return '危重';
+  }
+
+  function sevClass(s) {
+    return 'sev' + Math.min(4, Math.max(1, s));
+  }
+
+  function getAvatarSVG(bed) {
+    if (!bed || !bed.patient) return '';
+    const p = bed.patient;
+    const st = p.status;
+    const sev = p.severity;
+
+    let bodyColor = '#4ade80';
+    let hornColor = '#22c55e';
+    let eyeType = 'happy';
+    let mouthType = 'smile';
+    let extra = '';
+    let pulsing = false;
+
+    if (st === 'dead') {
+      bodyColor = '#94a3b8'; hornColor = '#64748b';
+      eyeType = 'x'; mouthType = 'flat';
+      extra = `<text x="50" y="64" text-anchor="middle" font-size="10" font-weight="900" fill="#334155">已故</text>`;
+    } else if (st === 'recovered') {
+      bodyColor = '#38bdf8'; hornColor = '#fbbf24';
+      eyeType = 'happy'; mouthType = 'smile';
+      extra = `<path d="M18 12 L24 18 L36 6" fill="none" stroke="#047857" stroke-width="4" stroke-linecap="round"/>`;
+    } else if (st === 'busy') {
+      bodyColor = '#60a5fa'; hornColor = '#3b82f6';
+      eyeType = 'circle'; mouthType = 'o'; pulsing = true;
+    } else {
+      if (sev === 1) {
+        bodyColor = '#4ade80'; hornColor = '#16a34a'; eyeType = 'happy'; mouthType = 'smile';
+      } else if (sev === 2) {
+        bodyColor = '#fbbf24'; hornColor = '#d97706'; eyeType = 'worried'; mouthType = 'wavy';
+        extra = `<circle cx="68" cy="26" r="5" fill="#bae6fd" stroke="#0369a1" stroke-width="1.5"/>`;
+      } else if (sev === 3) {
+        bodyColor = '#fb923c'; hornColor = '#ea580c'; eyeType = 'pain'; mouthType = 'grimace';
+        extra = `<path d="M14 44 Q20 38 26 44" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M74 44 Q80 38 86 44" fill="none" stroke="#fff" stroke-width="2.5"/>`;
+        pulsing = true;
+      } else {
+        bodyColor = '#ef4444'; hornColor = '#7f1d1d'; eyeType = 'angry'; mouthType = 'teeth';
+        extra = `<path d="M50 8 L55 18 L45 18 Z" fill="#fef08a" stroke="#b91c1c" stroke-width="1.5"/>`;
+        pulsing = true;
+      }
+    }
+
+    let eyes = '';
+    if (eyeType === 'happy') {
+      eyes = `<path d="M30 38 Q35 32 40 38" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
+              <path d="M60 38 Q65 32 70 38" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>`;
+    } else if (eyeType === 'worried') {
+      eyes = `<circle cx="35" cy="38" r="4" fill="#0f172a"/><circle cx="65" cy="38" r="4" fill="#0f172a"/>
+              <path d="M28 30 L40 33 M72 30 L60 33" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round"/>`;
+    } else if (eyeType === 'pain') {
+      eyes = `<path d="M29 34 L40 40 M29 40 L40 34" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round"/>
+              <path d="M60 34 L71 40 M60 40 L71 34" stroke="#0f172a" stroke-width="3.2" stroke-linecap="round"/>`;
+    } else if (eyeType === 'angry') {
+      eyes = `<path d="M27 31 L41 37" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
+              <path d="M73 31 L59 37" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
+              <circle cx="35" cy="41" r="3.5" fill="#fff"/><circle cx="65" cy="41" r="3.5" fill="#fff"/>
+              <circle cx="35" cy="41" r="1.5" fill="#000"/><circle cx="65" cy="41" r="1.5" fill="#000"/>`;
+    } else if (eyeType === 'circle') {
+      eyes = `<circle cx="35" cy="38" r="4.5" fill="#0f172a"/><circle cx="65" cy="38" r="4.5" fill="#0f172a"/>
+              <circle cx="36.5" cy="36.5" r="1.5" fill="#fff"/><circle cx="66.5" cy="36.5" r="1.5" fill="#fff"/>`;
+    } else if (eyeType === 'x') {
+      eyes = `<path d="M30 34 L40 44 M40 34 L30 44 M60 34 L70 44 M70 34 L60 44" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/>`;
+    }
+
+    let mouth = '';
+    if (mouthType === 'smile') {
+      mouth = `<path d="M38 52 Q50 62 62 52" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>`;
+    } else if (mouthType === 'wavy') {
+      mouth = `<path d="M38 54 Q44 49 50 54 Q56 59 62 54" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>`;
+    } else if (mouthType === 'grimace') {
+      mouth = `<rect x="38" y="50" width="24" height="8" rx="3" fill="#fff" stroke="#0f172a" stroke-width="2.5"/>
+               <line x1="46" y1="50" x2="46" y2="58" stroke="#0f172a" stroke-width="1.5"/>
+               <line x1="54" y1="50" x2="54" y2="58" stroke="#0f172a" stroke-width="1.5"/>`;
+    } else if (mouthType === 'teeth') {
+      mouth = `<path d="M36 50 Q50 46 64 50 L60 58 L40 58 Z" fill="#fff" stroke="#0f172a" stroke-width="2.5"/>`;
+    } else if (mouthType === 'o') {
+      mouth = `<circle cx="50" cy="54" r="5" fill="#0f172a"/>`;
+    } else {
+      mouth = `<line x1="40" y1="54" x2="60" y2="54" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/>`;
+    }
+
+    const horns = st === 'dead' ? '' :
+      `<path d="M16 22 L10 8 L26 16 Z" fill="${hornColor}" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>
+       <path d="M84 22 L90 8 L74 16 Z" fill="${hornColor}" stroke="#0f172a" stroke-width="2" stroke-linejoin="round"/>`;
+
+    return `
+      <svg class="bed-avatar-svg ${pulsing ? 'pulse' : ''}" viewBox="0 0 100 100">
+        ${horns}
+        <circle cx="50" cy="48" r="34" fill="${bodyColor}" stroke="#0f172a" stroke-width="3"/>
+        <ellipse cx="38" cy="28" rx="10" ry="6" fill="rgba(255,255,255,0.35)" transform="rotate(-20 38 28)"/>
+        ${eyes}
+        ${mouth}
+        ${extra}
+      </svg>
+    `;
+  }
+
+  function showSetupModal() {
+    state.phase = 'setup';
+    overlay.classList.remove('hidden');
+    modalBox.innerHTML = `
+      <h2>急诊与危重症门诊值班</h2>
+      <div class="modal-sub">虚构教学情景 · 30+跨系统病例 · 请选择难度</div>
+      <div class="rules-list">
+        <b>操作说明：</b><br>
+        1. 左侧 6 张病床随机收治患者，点击查看主诉/查体。<br>
+        2. 结合护士参考意见（不同难度准确率不同）选择检查/用药/急救/手术。<br>
+        3. 查看病历时时间自动缓速，正确处置后可获得喘息时间。<br>
+        4. 康复出院 <b>+1 分</b>，恶化死亡 <b>-1 分</b>。
+      </div>
+      <div class="diff-grid" id="diff-grid">
+        ${Object.values(DIFFICULTIES).map(d => `
+          <div class="diff-card ${d.key === state.diffKey ? 'selected' : ''}" data-diff="${d.key}">
+            <div class="diff-name">${d.name}</div>
+            <div class="diff-desc">${d.desc}</div>
+            <div class="diff-tag">${d.tag}</div>
+          </div>
+        `).join('')}
+      </div>
+      <button class="modal-btn" id="start-duty-btn">开始接诊</button>
+    `;
+
+    modalBox.querySelectorAll('.diff-card').forEach(card => {
+      card.addEventListener('click', () => {
+        state.diffKey = card.dataset.diff;
+        modalBox.querySelectorAll('.diff-card').forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+      });
+    });
+
+    document.getElementById('start-duty-btn').addEventListener('click', () => {
+      state.diff = DIFFICULTIES[state.diffKey];
+      startGame();
+    });
+  }
+
+  function startGame() {
+    state.phase = 'playing';
+    state.timeLeft = state.diff.duration;
+    state.score = 0;
+    state.cured = 0;
+    state.dead = 0;
+    state.admitted = 0;
+    state.selectedBed = null;
+    state.casePool = shuffle(CASES);
+    state.poolIndex = 0;
+    state.spawnTimer = state.diff.key === 'easy' ? 4.0 : 3.2;
+    hudDiff.textContent = state.diff.key === 'easy' ? '轻松95%' : state.diff.key === 'normal' ? '标准80%' : '高压65%';
+
+    state.beds = [];
+    for (let i = 0; i < MAX_BEDS; i++) {
+      state.beds.push({ id: i, label: String(i + 1).padStart(2, '0') + '号', patient: null });
+    }
+
+    // 初始只给2-3个患者，避免开局手忙脚乱
+    const initCount = state.diff.key === 'easy' ? 2 : 3;
+    for (let i = 0; i < initCount; i++) {
+      spawnPatientInBed(state.beds[i], i === 0);
+    }
+    state.selectedBed = state.beds.find(b => b.patient) || null;
+
+    overlay.classList.add('hidden');
+    renderAll();
+    renderConsultPanel();
+    lastTime = performance.now();
+  }
+
+  function spawnPatientInBed(bed, preferMild = false) {
+    if (!bed || bed.patient) return;
+    if (state.poolIndex >= state.casePool.length) {
+      state.casePool = shuffle(CASES);
+      state.poolIndex = 0;
+    }
+    let c = state.casePool[state.poolIndex++];
+    // 轻松难度下低严重度稍多一点
+    if (preferMild && c.baseSev >= 4) {
+      const mild = state.casePool.find((x, idx) => idx >= state.poolIndex && x.baseSev <= 2);
+      if (mild) {
+        const idx = state.casePool.indexOf(mild);
+        if (idx >= 0) {
+          [state.casePool[state.poolIndex - 1], state.casePool[idx]] = [state.casePool[idx], state.casePool[state.poolIndex - 1]];
+          c = mild;
+        }
+      }
+    }
+
+    const nurseCorrect = Math.random() < state.diff.nurseAcc;
+    const scaledDecay = Math.round(c.decaySec * state.diff.decayMul);
+
+    const patient = {
+      uid: Math.random().toString(36).slice(2, 9),
+      caseData: c,
+      severity: c.baseSev,
+      stageIndex: 0,
+      status: 'waiting',
+      decayTimer: scaledDecay,
+      decayMax: scaledDecay,
+      nurseCorrect,
+      nurseText: nurseCorrect ? c.nurseCorrectText : c.nurseWrongText,
+      feedback: null,
+      feedbackType: '',
+      busyTimer: 0,
+      removeTimer: 0,
+      graceTimer: 0,
+      diagnosisKnown: false
+    };
+    bed.patient = patient;
+    state.admitted++;
+  }
+
+  function worsenPatient(bed, amount = 1, reason = '') {
+    const p = bed.patient;
+    if (!p || p.status === 'dead' || p.status === 'recovered' || p.status === 'busy') return;
+
+    p.severity = Math.min(5, p.severity + amount);
+    const baseScaled = p.caseData.decaySec * state.diff.decayMul;
+    p.decayMax = Math.max(18, Math.round(baseScaled * (p.severity === 4 ? 0.82 : 0.9)));
+    p.decayTimer = Math.round(p.decayMax * (state.diff.key === 'easy' ? 0.85 : 0.7));
+
+    if (p.severity >= 5) {
+      p.status = 'dead';
+      p.removeTimer = 2.0;
+      state.score -= 1;
+      state.dead++;
+      p.feedback = `患者病情恶化死亡！${reason || ''}`;
+      p.feedbackType = 'bad';
+      showFloatingAlert(bed, '-1 恶化死亡');
+    } else {
+      p.feedback = `病情恶化了（${sevLabel(p.severity)}）！${reason || '请尽快正确处理！'}`;
+      p.feedbackType = 'warn';
+      showFloatingAlert(bed, '病情恶化 +1级');
+    }
+    renderBeds();
+    if (state.selectedBed === bed) renderConsultPanel();
+  }
+
+  function showFloatingAlert(bed, text) {
+    const el = document.getElementById('bed-' + bed.id);
+    if (!el) return;
+    const pop = document.createElement('div');
+    pop.textContent = text;
+    pop.style.cssText = `
+      position:absolute; left:50%; top:42%; transform:translate(-50%,-50%);
+      background:#b91c1c; color:#fff; font-size:10px; font-weight:900;
+      padding:2px 6px; border-radius:4px; z-index:9; pointer-events:none;
+      white-space:nowrap; box-shadow:0 2px 8px rgba(0,0,0,0.35);
+    `;
+    el.appendChild(pop);
+    setTimeout(() => pop.remove(), 1200);
+  }
+
+  function selectBed(bed) {
+    if (!bed || !bed.patient) return;
+    state.selectedBed = bed;
+    renderBeds();
+    renderConsultPanel();
+  }
+
+  function chooseOption(optIndex) {
+    const bed = state.selectedBed;
+    if (!bed || !bed.patient) return;
+    const p = bed.patient;
+    if (p.status !== 'waiting') return;
+
+    const stage = p.caseData.stages[p.stageIndex];
+    const opt = stage.options[optIndex];
+    if (!opt) return;
+
+    p.status = 'busy';
+    p.busyTimer = 0.55;
+    p.feedback = `正在执行：${opt.text}...`;
+    p.feedbackType = 'warn';
+    p.pendingOption = opt;
+
+    renderBeds();
+    renderConsultPanel();
+  }
+
+  function resolvePendingOption(bed) {
+    const p = bed.patient;
+    if (!p || !p.pendingOption) return;
+    const opt = p.pendingOption;
+    p.pendingOption = null;
+    p.status = 'waiting';
+
+    if (opt.correct) {
+      p.feedback = opt.result;
+      p.feedbackType = 'good';
+      p.diagnosisKnown = true;
+      p.graceTimer = 1.4;
+      p.decayTimer = Math.min(p.decayMax, p.decayTimer + Math.round(p.decayMax * 0.35));
+
+      const stages = p.caseData.stages;
+      if (p.stageIndex >= stages.length - 1) {
+        p.status = 'recovered';
+        p.removeTimer = 2.1;
+        state.score += 1;
+        state.cured++;
+        showFloatingAlert(bed, '+1 康复出院');
+      } else {
+        p.stageIndex++;
+        p.decayTimer = Math.max(p.decayTimer, Math.round(p.decayMax * 0.85));
+      }
+    } else {
+      const penalty = opt.penalty || 1;
+      p.feedback = opt.result;
+      p.feedbackType = 'bad';
+      worsenPatient(bed, penalty, opt.result);
+    }
+
+    renderBeds();
+    if (state.selectedBed === bed) renderConsultPanel();
+  }
+
+  function renderBeds() {
+    let occupied = 0;
+    state.beds.forEach(bed => { if (bed.patient) occupied++; });
+    bedSummary.textContent = `在院 ${occupied} / ${state.diff.maxActive} (上限)`;
+
+    bedsGrid.innerHTML = '';
+    state.beds.forEach(bed => {
+      const el = document.createElement('div');
+      el.id = 'bed-' + bed.id;
+
+      if (!bed.patient) {
+        el.className = 'bed-card empty';
+        el.innerHTML = `<div>${bed.label}</div><div style="font-size:15px;margin-top:4px;">空床</div>`;
+        bedsGrid.appendChild(el);
+        return;
+      }
+
+      const p = bed.patient;
+      const c = p.caseData;
+      const isSel = state.selectedBed === bed;
+      let cls = 'bed-card ' + sevClass(p.severity);
+      if (isSel) cls += ' selected';
+      if (p.status === 'dead') cls += ' status-dead';
+      if (p.status === 'recovered') cls += ' status-recovered';
+      el.className = cls;
+
+      let statusText = '待诊';
+      let statusCls = '';
+      if (p.status === 'busy') { statusText = '处置中'; statusCls = 'exam'; }
+      else if (p.status === 'recovered') { statusText = '康复出院'; statusCls = 'recovered'; }
+      else if (p.status === 'dead') { statusText = '抢救无效'; statusCls = 'dead'; }
+
+      const diagName = p.diagnosisKnown ? c.name : (p.status === 'dead' ? c.name : '待明确诊断');
+      const sevNum = Math.min(4, p.severity);
+      const decayPct = Math.max(0, Math.min(100, (p.decayTimer / p.decayMax) * 100));
+      const barCls = decayPct < 30 ? 'low' : decayPct < 60 ? 'mid' : '';
+
+      el.innerHTML = `
+        <div class="bed-top">
+          <span class="bed-no">${bed.label}</span>
+          <span class="bed-sev sev-tag-${sevNum}">${sevLabel(sevNum)}</span>
+        </div>
+        <div class="bed-avatar-wrap">
+          ${getAvatarSVG(bed)}
+        </div>
+        <div class="bed-diagnosis">${diagName}</div>
+        <div class="bed-bottom">
+          <span class="bed-status-badge ${statusCls}">${statusText}</span>
+          <div class="decay-bar-bg">
+            <div class="decay-bar-fill ${barCls}" style="width:${decayPct}%"></div>
+          </div>
+        </div>
+      `;
+
+      el.addEventListener('click', () => selectBed(bed));
+      bedsGrid.appendChild(el);
+    });
+  }
+
+  function renderConsultPanel() {
+    const bed = state.selectedBed;
+    if (!bed || !bed.patient) {
+      consultTitle.textContent = '会诊详情';
+      consultSevBadge.innerHTML = '';
+      consultBody.innerHTML = `
+        <div class="empty-tip">
+          请点击左侧任意一张病床查看患者主诉与生命体征。<br>
+          结合护士意见与专业判断，选择检查、用药、急救或手术方案。
+        </div>`;
+      return;
+    }
+
+    const p = bed.patient;
+    const c = p.caseData;
+    consultTitle.textContent = `会诊 · ${bed.label} · ${c.dept}`;
+
+    const sevNum = Math.min(4, p.severity);
+    consultSevBadge.innerHTML = `<span class="meta-chip ${sevNum >= 3 ? 'red' : sevNum === 2 ? 'orange' : 'green'}">${sevLabel(sevNum)} · 倒计时 ${Math.max(0, p.decayTimer).toFixed(0)}s</span>`;
+
+    let html = '';
+    html += `
+      <div class="quote-box">
+        <div class="quote-text">${c.complaint}</div>
+        <div class="patient-meta">
+          <span class="meta-chip">${c.age} · ${c.sex}</span>
+          <span class="meta-chip">${c.dept}</span>
+          <span class="meta-chip ${p.severity >= 3 ? 'red' : ''}">当前分级：${sevLabel(sevNum)}</span>
+          ${p.diagnosisKnown ? `<span class="meta-chip green">已明确：${c.name}</span>` : `<span class="meta-chip">疑似诊断：待明确</span>`}
+        </div>
+      </div>
+    `;
+
+    html += `
+      <div class="history-box">
+        <b>查体与辅助检查：</b><br>
+        ${c.exam}
+      </div>
+    `;
+
+    const nurseSVG = `
+      <svg class="nurse-icon" viewBox="0 0 64 64">
+        <circle cx="32" cy="30" r="18" fill="#fde68a" stroke="#b45309" stroke-width="2.5"/>
+        <path d="M16 20 L32 10 L48 20 Z" fill="#ffffff" stroke="#b45309" stroke-width="2"/>
+        <rect x="28" y="14" width="8" height="8" fill="#ef4444"/>
+        <circle cx="25" cy="30" r="2.5" fill="#3f2a0a"/>
+        <circle cx="39" cy="30" r="2.5" fill="#3f2a0a"/>
+        <path d="M25 37 Q32 42 39 37" fill="none" stroke="#3f2a0a" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>
+    `;
+    html += `
+      <div class="nurse-box">
+        ${nurseSVG}
+        <div>
+          <div class="nurse-name">值班护士 · 参考意见（当前难度可信度 ${Math.round(state.diff.nurseAcc * 100)}%）</div>
+          <div>“${p.nurseText}”</div>
+        </div>
+      </div>
+    `;
+
+    if (p.feedback) {
+      html += `<div class="feedback-box ${p.feedbackType}">${p.feedback}</div>`;
+    }
+
+    if (p.status === 'dead') {
+      html += `<div class="feedback-box bad">该患者已抢救无效死亡，病床即将空出。最终诊断：${c.name}。</div>`;
+    } else if (p.status === 'recovered') {
+      html += `<div class="feedback-box good">患者已康复出院，得分 +1！病床即将空出。</div>`;
+    } else if (p.status === 'busy') {
+      html += `<div class="feedback-box warn">正在执行处置，请稍候...</div>`;
+    } else {
+      const stage = c.stages[p.stageIndex];
+      html += `
+        <div class="action-title">
+          <span>${stage.title}</span>
+          <span style="font-size:10px;color:#476b7f;">阶段 ${p.stageIndex + 1}/${c.stages.length}</span>
+        </div>
+        <div class="options-list">
+      `;
+      stage.options.forEach((opt, idx) => {
+        let typeCls = 'exam';
+        if (opt.type === '急救') typeCls = 'emergency';
+        else if (opt.type === '用药') typeCls = 'med';
+        else if (opt.type === '手术') typeCls = 'surgery';
+        html += `
+          <button class="option-btn" data-opt="${idx}">
+            <div class="opt-head">
+              <span>${opt.text}</span>
+              <span class="opt-type ${typeCls}">${opt.type}</span>
+            </div>
+            <div class="opt-desc">${opt.desc}</div>
+          </button>
+        `;
+      });
+      html += `</div>`;
+    }
+
+    consultBody.innerHTML = html;
+
+    consultBody.querySelectorAll('.option-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        chooseOption(parseInt(btn.dataset.opt, 10));
+      });
+    });
+  }
+
+  function renderAll() {
+    renderBeds();
+    renderConsultPanel();
+    hudScore.textContent = state.score;
+    updateHUDTime();
+  }
+
+  function updateHUDTime() {
+    const t = Math.max(0, state.timeLeft);
+    const m = Math.floor(t / 60);
+    const s = Math.floor(t % 60);
+    hudTime.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function endGame() {
+    if (state.phase === 'ended') return;
+    state.phase = 'ended';
+    const total = state.cured + state.dead;
+    const rate = total > 0 ? Math.round((state.cured / total) * 100) : 0;
+    let rank = '实习规培医师';
+    if (state.score >= 10) rank = '急诊科主任 · 妙手回春';
+    else if (state.score >= 6) rank = '主任医师 · 临危不乱';
+    else if (state.score >= 3) rank = '主治医师 · 稳健可靠';
+    else if (state.score >= 0) rank = '住院医师 · 仍需历练';
+    else rank = '需要加强三基训练';
+
+    modalBox.innerHTML = `
+      <h2>门诊结算</h2>
+      <div class="modal-sub">难度：${state.diff.name} · 限时看诊结束</div>
+      <div class="rank-badge">${rank}</div>
+      <div class="modal-grid">
+        <div>最终得分<br><b style="color:${state.score >= 0 ? '#0369a1' : '#b91c1c'}">${state.score}</b></div>
+        <div>接诊总数<br><b>${state.admitted}</b></div>
+        <div>康复出院 (+1)<br><b style="color:#15803d">${state.cured}</b></div>
+        <div>恶化死亡 (-1)<br><b style="color:#b91c1c">${state.dead}</b></div>
+        <div>救治成功率<br><b>${rate}%</b></div>
+        <div>护士可信度<br><b>${Math.round(state.diff.nurseAcc * 100)}%</b></div>
+      </div>
+      <div class="rules-list">
+        <b>成绩说明：</b><br>
+        康复出院 +1 分，恶化死亡 -1 分；最终得分为累计值。<br>
+        查看病例与成功处置期间时间会自动缓速，降低操作压力。
+      </div>
+      <button class="modal-btn" id="again-btn">重新选择难度</button>
+      <a href="https://yunlixuan.github.io/Yunsite/" class="modal-btn sec">← 返回游戏总站</a>
+    `;
+    overlay.classList.remove('hidden');
+    document.getElementById('again-btn').addEventListener('click', showSetupModal);
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    if (state.phase === 'playing') {
+      // 当玩家正在查看某位患者时，整体时间略微减速，方便阅读
+      const viewSlow = state.selectedBed && state.selectedBed.patient ? state.diff.viewSlow : 1.0;
+      const effectiveDt = dt * viewSlow;
+
+      state.timeLeft -= dt;
+      updateHUDTime();
+
+      if (state.timeLeft <= 0) {
+        state.timeLeft = 0;
+        updateHUDTime();
+        endGame();
+      } else {
+        const activeCount = state.beds.filter(b => b.patient).length;
+        state.spawnTimer -= dt;
+        if (state.spawnTimer <= 0) {
+          state.spawnTimer = state.diff.spawnSec;
+          if (activeCount < state.diff.maxActive) {
+            const emptyBed = state.beds.find(b => !b.patient);
+            if (emptyBed) spawnPatientInBed(emptyBed, true);
+          }
+        }
+
+        let needBedsRender = false;
+        let needConsultRender = false;
+
+        state.beds.forEach(bed => {
+          const p = bed.patient;
+          if (!p) return;
+
+          if (p.status === 'recovered' || p.status === 'dead') {
+            p.removeTimer -= dt;
+            if (p.removeTimer <= 0) {
+              bed.patient = null;
+              if (state.selectedBed === bed) {
+                state.selectedBed = state.beds.find(b => b.patient) || null;
+                needConsultRender = true;
+              }
+              needBedsRender = true;
+            }
+            return;
+          }
+
+          if (p.status === 'busy') {
+            p.busyTimer -= dt;
+            if (p.busyTimer <= 0) {
+              resolvePendingOption(bed);
+              needBedsRender = true;
+              needConsultRender = true;
+            }
+            return;
+          }
+
+          if (p.graceTimer > 0) {
+            p.graceTimer -= dt;
+            return;
+          }
+
+          // 恶化倒计时（已按难度放大）
+          const sevFactor = p.severity === 4 ? 1.15 : p.severity === 3 ? 1.05 : 1.0;
+          p.decayTimer -= effectiveDt * sevFactor;
+
+          if (p.decayTimer <= 0) {
+            worsenPatient(bed, 1, '未及时处理导致病情进展。');
+            needBedsRender = true;
+            needConsultRender = true;
+          } else {
+            needBedsRender = true;
+          }
+        });
+
+        if (needBedsRender) renderBeds();
+        if (needConsultRender && state.selectedBed) renderConsultPanel();
+      }
+
+      if (state.selectedBed && !state.selectedBed.patient) {
+        state.selectedBed = state.beds.find(b => b.patient) || null;
+        renderConsultPanel();
+      }
+      if (!state.selectedBed) {
+        const any = state.beds.find(b => b.patient);
+        if (any) {
+          state.selectedBed = any;
+          renderConsultPanel();
+        }
+      }
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  // 启动进入难度选择
+  renderAll();
+  showSetupModal();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
