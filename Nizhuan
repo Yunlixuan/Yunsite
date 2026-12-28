@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>逆转回响 // 第一话：雨夜钟楼与错位的证言</title>
+  <style>
+    :root {
+      --bg-deep: #0b101b;
+      --bg-panel: rgba(15, 23, 42, 0.92);
+      --accent-gold: #fbbf24;
+      --accent-cyan: #38bdf8;
+      --accent-red: #f43f5e;
+      --accent-green: #34d399;
+      --text-main: #f8fafc;
+      --text-sub: #94a3b8;
+      --border-line: rgba(148, 163, 184, 0.24);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+
+    .hidden { display: none !important; }
+
+    /* 顶部状态栏 */
+    #topBar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 54px;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      background: linear-gradient(180deg, rgba(8, 13, 24, 0.95), rgba(11, 18, 34, 0.82));
+      border-bottom: 1px solid var(--border-line);
+      backdrop-filter: blur(8px);
+    }
+
+    .brand-tag {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      font-size: 14px;
+      color: var(--accent-gold);
+    }
+
+    .phase-pill {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent-cyan);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .top-btn {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(30, 41, 59, 0.85);
+      color: #f1f5f9;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .top-btn:hover {
+      border-color: var(--accent-gold);
+      color: var(--accent-gold);
+    }
+
+    .top-btn.active {
+      background: var(--accent-gold);
+      color: #0f172a;
+      border-color: var(--accent-gold);
+    }
+
+    /* 主舞台 */
+    #stageWrap {
+      position: fixed;
+      top: 54px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #sceneCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+
+    /* 场景切换条（搜查阶段） */
+    #sceneSwitcher {
+      position: fixed;
+      top: 66px;
+      left: 18px;
+      z-index: 20;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .scene-chip {
+      padding: 7px 14px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+    }
+
+    .scene-chip.current {
+      background: rgba(251, 191, 36, 0.18);
+      border-color: var(--accent-gold);
+      color: var(--accent-gold);
+    }
+
+    /* 冷静值/信任槽 */
+    #composureBox {
+      position: fixed;
+      top: 66px;
+      right: 18px;
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid var(--border-line);
+      border-radius: 12px;
+      padding: 10px 14px;
+      min-width: 185px;
+      backdrop-filter: blur(6px);
+    }
+
+    .comp-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #e2e8f0;
+      margin-bottom: 6px;
+    }
+
+    .comp-pips {
+      display: flex;
+      gap: 6px;
+    }
+
+    .comp-pip {
+      flex: 1;
+      height: 9px;
+      border-radius: 4px;
+      background: var(--accent-green);
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.45);
+      transition: all 0.2s ease;
+    }
+
+    .comp-pip.lost {
+      background: rgba(100, 116, 139, 0.3);
+      box-shadow: none;
+    }
+
+    /* 证言与行动面板（逆转阶段） */
+    #trialBar {
+      position: fixed;
+      bottom: 224px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(920px, 94vw);
+      z-index: 22;
+      background: rgba(12, 19, 36, 0.92);
+      border: 1px solid rgba(251, 191, 36, 0.38);
+      border-radius: 14px;
+      padding: 10px 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+    }
+
+    .stmt-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 12px;
+      color: var(--accent-gold);
+      font-weight: 800;
+    }
+
+    .stmt-nav {
+      display: flex;
+      gap: 6px;
+    }
+
+    .stmt-pill {
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(30, 41, 59, 0.8);
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .stmt-pill.active {
+      background: var(--accent-cyan);
+      color: #08121e;
+      border-color: var(--accent-cyan);
+    }
+
+    .trial-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .press-btn {
+      padding: 8px 16px;
+      border-radius: 9px;
+      border: 1px solid var(--accent-cyan);
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      font-size: 12.5px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .objection-btn {
+      padding: 8px 20px;
+      border-radius: 9px;
+      border: 1px solid var(--accent-red);
+      background: linear-gradient(90deg, #e11d48, #f97316);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      cursor: pointer;
+      box-shadow: 0 0 16px rgba(244, 63, 94, 0.45);
+    }
+
+    /* 底部对话框 */
+    #dialogueBox {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(940px, 95vw);
+      min-height: 196px;
+      z-index: 24;
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(8, 13, 24, 0.98));
+      border: 1.5px solid rgba(251, 191, 36, 0.55);
+      border-radius: 16px;
+      padding: 16px 20px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.8);
+      cursor: pointer;
+    }
+
+    .speaker-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .speaker-name {
+      display: inline-block;
+      padding: 3px 12px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      background: rgba(251, 191, 36, 0.18);
+      color: var(--accent-gold);
+      border-left: 3px solid var(--accent-gold);
+    }
+
+    .next-hint {
+      font-size: 11px;
+      color: var(--text-sub);
+    }
+
+    #dialogueText {
+      font-size: 15.5px;
+      line-height: 1.7;
+      color: #f8fafc;
+      min-height: 88px;
+      white-space: pre-wrap;
+    }
+
+    .choice-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    .choice-btn {
+      padding: 8px 14px;
+      border-radius: 9px;
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      background: rgba(30, 41, 59, 0.92);
+      color: #e2e8f0;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .choice-btn:hover {
+      border-color: var(--accent-gold);
+      color: var(--accent-gold);
+    }
+
+    /* 证物抽屉 */
+    #evidenceDrawer {
+      position: fixed;
+      top: 64px;
+      right: 18px;
+      width: min(390px, 92vw);
+      max-height: calc(100vh - 280px);
+      overflow-y: auto;
+      z-index: 32;
+      background: rgba(11, 18, 34, 0.97);
+      border: 1.5px solid var(--accent-cyan);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 20px 54px rgba(0, 0, 0, 0.85);
+    }
+
+    .ev-card {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      margin-top: 8px;
+    }
+
+    .ev-title {
+      font-size: 13.5px;
+      font-weight: 900;
+      color: var(--accent-gold);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .ev-desc {
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-top: 4px;
+      line-height: 1.5;
+    }
+
+    .ev-present-btn {
+      margin-top: 8px;
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: none;
+      background: var(--accent-red);
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* 异议！/ 逆转定格特效 */
+    #cutinBanner {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      background: radial-gradient(circle, rgba(244, 63, 94, 0.35), rgba(15, 23, 42, 0.72));
+      animation: flashShake 0.45s ease;
+    }
+
+    .cutin-word {
+      font-size: clamp(44px, 9vw, 88px);
+      font-weight: 900;
+      letter-spacing: 10px;
+      color: #fff;
+      text-shadow: 0 0 28px #f43f5e, 4px 4px 0 #0f172a;
+      transform: skewX(-8deg);
+    }
+
+    @keyframes flashShake {
+      0% { transform: scale(1.25) rotate(-2deg); opacity: 0.4; }
+      35% { transform: scale(0.96) rotate(2deg); opacity: 1; }
+      70% { transform: scale(1.03) rotate(-1deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 0; }
+    }
+
+    /* 标题与结算遮罩 */
+    .modal-mask {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at 50% 25%, rgba(30, 58, 138, 0.45), rgba(6, 10, 19, 0.96));
+      backdrop-filter: blur(8px);
+    }
+
+    .hero-box {
+      width: min(680px, 95vw);
+      background: var(--bg-panel);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      border-radius: 18px;
+      padding: 26px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85);
+    }
+
+    .hero-title {
+      font-size: clamp(26px, 5vw, 42px);
+      font-weight: 900;
+      letter-spacing: 3px;
+      color: var(--accent-gold);
+      margin-bottom: 6px;
+    }
+
+    .hero-sub {
+      font-size: 13px;
+      color: var(--accent-cyan);
+      margin-bottom: 14px;
+      font-weight: 700;
+    }
+
+    .hero-story {
+      font-size: 13.5px;
+      line-height: 1.75;
+      color: #cbd5e1;
+      margin-bottom: 20px;
+    }
+
+    .start-btn {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(90deg, var(--accent-gold), #f97316);
+      color: #0f172a;
+      font-size: 15.5px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 顶部栏 -->
+  <div id="topBar">
+    <div class="brand-tag">
+      <span>⚖️ 逆转回响 · 第一话</span>
+      <span class="phase-pill" id="phasePill">自由搜查</span>
+    </div>
+    <div class="top-actions">
+      <button class="top-btn" id="btnToggleEv">📁 证物档案 (<span id="evCount">0</span>)</button>
+      <button class="top-btn active" id="btnToTrial">🔥 进入质询逆转</button>
+    </div>
+  </div>
+
+  <!-- 2D 主舞台 -->
+  <div id="stageWrap">
+    <canvas id="sceneCanvas"></canvas>
+  </div>
+
+  <!-- 场景切换 -->
+  <div id="sceneSwitcher">
+    <button class="scene-chip current" data-scene="cafe">☕ 钟楼咖啡馆</button>
+    <button class="scene-chip" data-scene="alley">🌧️ 侧巷雨棚</button>
+    <button class="scene-chip" data-scene="archive">🗂️ 钟楼值班室</button>
+  </div>
+
+  <!-- 冷静值槽 -->
+  <div id="composureBox">
+    <div class="comp-label">
+      <span>律师冷静值</span>
+      <span id="compText">5 / 5</span>
+    </div>
+    <div class="comp-pips" id="compPips"></div>
+  </div>
+
+  <!-- 证言与质询操作条 -->
+  <div id="trialBar" class="hidden">
+    <div class="stmt-header">
+      <span id="rebuttalTitle">证言质询 · 第一轮（时间线破绽）</span>
+      <div class="stmt-nav" id="stmtNav"></div>
+    </div>
+    <div class="trial-actions">
+      <button class="press-btn" id="btnPress">🗣️ 威慑 / 追问这句话</button>
+      <button class="objection-btn" id="btnOpenPresent">☝️ 异议！出示证据戳穿</button>
+    </div>
+  </div>
+
+  <!-- 底部对话框 -->
+  <div id="dialogueBox">
+    <div class="speaker-row">
+      <span class="speaker-name" id="speakerName">成步堂风格 · 辩护手记</span>
+      <span class="next-hint" id="nextHint">点击对话框继续</span>
+    </div>
+    <div id="dialogueText">雨夜的钟楼刚敲过第十二下，咖啡馆里却传出了争执与玻璃碎裂的声音。你的委托人——温和的店员林默，正站在指认的中心……</div>
+    <div class="choice-row hidden" id="choiceRow"></div>
+  </div>
+
+  <!-- 证物抽屉 -->
+  <div id="evidenceDrawer" class="hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="color:#38bdf8;font-size:14px;">已收集证物与记录</strong>
+      <button class="top-btn" id="btnCloseEv">关闭</button>
+    </div>
+    <div id="evList"></div>
+  </div>
+
+  <!-- 异议定格闪光 -->
+  <div id="cutinBanner" class="hidden">
+    <div class="cutin-word" id="cutinWord">异议！</div>
+  </div>
+
+  <!-- 开场菜单 -->
+  <div class="modal-mask" id="startModal">
+    <div class="hero-box">
+      <div class="hero-title">雨夜钟楼与错位的证言</div>
+      <div class="hero-sub">《逆转回响》第一话 · 高自由度搜查 × 证物交叉逆转</div>
+      <div class="hero-story">
+        午夜零点，海雾笼罩的钟楼咖啡馆发生袭击案。现场留下一地碎瓷与带血的古董怀表，而唯一声称“亲眼看见林默行凶”的目击者，却显得过于镇定。<br /><br />
+        你可以先在三个场景之间<strong>自由搜查、盘问人物</strong>，也可以随时进入质询环节。真正的逆转，往往藏在那些看似不起眼的日常细节里——<strong>“什么时候，逆转才算真正开始？就是你绝不肯放过任何一个不对劲的地方！”</strong>
+      </div>
+      <button class="start-btn" id="btnStartGame">开始搜查与辩护</button>
+    </div>
+  </div>
+
+  <!-- 结案结算 -->
+  <div class="modal-mask hidden" id="endModal">
+    <div class="hero-box" style="text-align:center;">
+      <div class="hero-title" id="endTitle">逆转无罪！</div>
+      <div class="hero-sub" id="endSub">真相大白 · 钟楼之夜的真实面貌</div>
+      <p class="hero-story" id="endDesc">你用前后呼应的证据撕开了谎言，把真正的幕后黑手推到了聚光灯下。</p>
+      <button class="start-btn" id="btnReplay">再玩一次</button>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    // =========================================================================
+    // 1. 剧情、场景、证物与双重逆转数据
+    // =========================================================================
+    const SCENES = {
+      cafe: {
+        name: '钟楼咖啡馆',
+        bgTop: '#162238',
+        bgBot: '#291d2b',
+        accent: '#fbbf24',
+        hotspots: [
+          {
+            id: 'coffee_machine',
+            x: 0.24, y: 0.56, r: 44,
+            label: '意式咖啡机',
+            evId: 'ev_machine',
+            lines: [
+              ['观察', '吧台角落的商用咖啡机还亮着微弱的琥珀色指示灯，锅炉温度显示在 88℃ 左右。'],
+              ['观察', '按这台老式机器的保温规律，如果晚上十点后就断电关机，现在早就凉透了……']
+            ]
+          },
+          {
+            id: 'broken_cup',
+            x: 0.52, y: 0.64, r: 44,
+            label: '打翻的陶瓷杯',
+            evId: 'ev_cup',
+            lines: [
+              ['观察', '地上散落着半截青花瓷杯耳，杯壁内侧有一圈深褐色的咖啡渍，但桌面几乎没有液体泼溅的痕迹。'],
+              ['观察', '奇怪，如果是激烈推搡打翻的，咖啡液怎么会像提前倒掉了一样？']
+            ]
+          },
+          {
+            id: 'npc_lin',
+            x: 0.78, y: 0.47, r: 52,
+            label: '林默（委托人）',
+            charId: 'lin',
+            lines: [
+              ['林默', '律师先生……我真的没有袭击任何人！我只是听到玻璃碎声跑出来，结果就被当成了嫌疑人。'],
+              ['林默', '那位目击者周明说他零点整在街对面看见我挥着怀表……可我那会儿根本不在吧台前！']
+            ]
+          }
+        ]
+      },
+      alley: {
+        name: '侧巷雨棚',
+        bgTop: '#0f1c2e',
+        bgBot: '#182b3a',
+        accent: '#38bdf8',
+        hotspots: [
+          {
+            id: 'puddle_print',
+            x: 0.30, y: 0.68, r: 46,
+            label: '雨棚积水边缘',
+            evId: 'ev_shoe',
+            lines: [
+              ['观察', '雨棚滴水线外侧有一串浅浅的鞋印，纹路是防滑工装靴，而且鞋底几乎没有沾到泥泞。'],
+              ['观察', '整晚都在下雨，刚从外面走过来的人，鞋底怎么会这么干净？除非他一直待在干燥的室内……']
+            ]
+          },
+          {
+            id: 'npc_zhou',
+            x: 0.74, y: 0.47, r: 52,
+            label: '周明（目击者）',
+            charId: 'zhou',
+            lines: [
+              ['周明', '哼，证据摆在眼前还想狡辩？零点整，我就在钟楼对面看得清清楚楚，就是那个店员动的手！'],
+              ['周明', '别想用小聪明糊弄我，我观察力可比你们这些律师敏锐多了。']
+            ]
+          }
+        ]
+      },
+      archive: {
+        name: '钟楼值班室',
+        bgTop: '#1b192e',
+        bgBot: '#29223d',
+        accent: '#c084fc',
+        hotspots: [
+          {
+            id: 'clock_log',
+            x: 0.34, y: 0.48, r: 46,
+            label: '钟楼维修记录本',
+            evId: 'ev_clocklog',
+            lines: [
+              ['观察', '值班室桌上的维修记录本写着：“23:45 钟楼大摆锤齿轮卡死，全楼断电检修 20 分钟，00:05 恢复供电。”'],
+              ['观察', '00:00 到 00:05 之间，整栋钟楼建筑群其实处于断电状态！']
+            ]
+          },
+          {
+            id: 'npc_chen',
+            x: 0.76, y: 0.47, r: 52,
+            label: '陈默（钟楼管理员）',
+            charId: 'chen',
+            lines: [
+              ['陈默', '零点那阵子确实停了会儿电，不过我当时在值班室喝茶，没太留意外面。'],
+              ['陈默', '对了，周明那家伙今晚来过这儿借打火机，神色挺匆忙的，说是要去咖啡馆那边办事。']
+            ]
+          }
+        ]
+      }
+    };
+
+    const EVIDENCE_DB = {
+      ev_machine: {
+        id: 'ev_machine',
+        title: '保温中的咖啡机',
+        desc: '锅炉仍维持 88℃ 高温，说明在断电检修恢复后曾重新加热或持续供能，并非长时间闲置。'
+      },
+      ev_cup: {
+        id: 'ev_cup',
+        title: '无泼溅的碎瓷杯',
+        desc: '杯壁有咖啡渍却几乎没有液体飞溅，像是被人为打碎制造混乱，而非打斗时意外碰倒。'
+      },
+      ev_shoe: {
+        id: 'ev_shoe',
+        title: '干燥的工装鞋印',
+        desc: '雨夜中却几乎没有泥水痕迹，表明穿着者在案发前很长时间都处于干燥室内。'
+      },
+      ev_clocklog: {
+        id: 'ev_clocklog',
+        title: '钟楼断电维修记录',
+        desc: '23:45 至 00:05 钟楼区域断电检修；在 00:00 漆黑停电的情况下，隔街“看清”室内细节极不合理。'
+      }
+    };
+
+    // 双层逆转证言组
+    const REBUTTALS = [
+      {
+        round: 1,
+        title: '证言质询 · 第一轮（时间与视线盲点）',
+        witness: 'zhou',
+        witnessName: '周明（目击者）',
+        statements: [
+          {
+            id: 'r1_s1',
+            text: '“午夜 00:00 整，钟楼刚敲响，我站在街对面看得一清二楚！”',
+            pressReply: ['周明', '怎么，怀疑我的视力？街灯虽然暗，但我看得非常真切！'],
+            wrongReply: ['周明', '哈！拿这个糊弄谁？我说的可是零点整亲眼所见！'],
+            contradicts: null
+          },
+          {
+            id: 'r1_s2',
+            text: '“当时咖啡馆灯火通明，林默就在吧台前挥舞着怀表，绝不会看错！”',
+            pressReply: ['周明', '灯光亮得很！我甚至看清了柜台上的杯子被碰倒在地！'],
+            wrongReply: ['周明', '我当时明明看得很清楚，这件证据根本戳不破我的话！'],
+            contradicts: 'ev_clocklog',
+            hitLine: ['成步堂风格辩护', '异议！00:00 整钟楼正处于断电检修时段（23:45–00:05），根本不可能“灯火通明”！你根本不是在街对面看见的！']
+          },
+          {
+            id: 'r1_s3',
+            text: '“我一直在外面淋着雨盯梢，亲眼见证了整个过程。”',
+            pressReply: ['周明', '……啰嗦！盯梢还要向你汇报站姿吗？'],
+            wrongReply: ['周明', '你拿这个来质询我？牵强得可笑！'],
+            contradicts: null
+          }
+        ]
+      },
+      {
+        round: 2,
+        title: '证言质询 · 第二轮（伪造现场的致命破绽）',
+        witness: 'zhou',
+        witnessName: '周明（目击者）',
+        statements: [
+          {
+            id: 'r2_s1',
+            text: '“好吧，就算当时停了电，可现场碎杯和混乱总不是假的吧！”',
+            pressReply: ['周明', '瓷杯碎了一地，明显就是剧烈冲突留下的痕迹！'],
+            wrongReply: ['周明', '碎杯就在那儿摆着，这东西可解释不了！'],
+            contradicts: 'ev_cup',
+            hitLine: ['成步堂风格辩护', '异议！那只碎瓷杯几乎没有咖啡液体泼溅的痕迹！它根本不是冲突中打翻的，而是有人提前倒空后故意打碎伪造现场的！']
+          },
+          {
+            id: 'r2_s2',
+            text: '“我只是路过顺便看了一眼，跟这起案子没有任何瓜葛！”',
+            pressReply: ['周明', '路过看一眼而已，别把脏水往我身上泼！'],
+            wrongReply: ['周明', '这点东西还不足以证明我和案子有关！'],
+            contradicts: null
+          }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. 游戏状态
+    // =========================================================================
+    const state = {
+      started: false,
+      phase: 'investigate', // 'investigate' | 'trial' | 'resolved'
+      sceneKey: 'cafe',
+      composure: 5,
+      maxComposure: 5,
+      collected: new Set(),
+      rebuttalIdx: 0,
+      stmtIdx: 0,
+      activeSpeaker: 'narrator',
+      emotion: 'calm', // 'calm' | 'confident' | 'sweat' | 'objection'
+      speakerPos: { x: 0.5, y: 0.46 },
+      dialogueQueue: [],
+      choiceList: [],
+      typingTimer: null,
+      fullText: '',
+      charCursor: 0,
+      hoveredHotspot: null
+    };
+
+    const canvas = document.getElementById('sceneCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // =========================================================================
+    // 3. 2D 精美立绘与场景绘制引擎
+    // =========================================================================
+    function resizeCanvas() {
+      const wrap = document.getElementById('stageWrap');
+      canvas.width = wrap.clientWidth;
+      canvas.height = wrap.clientHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function drawBackground(sceneObj, timeSec) {
+      const w = canvas.width;
+      const h = canvas.height;
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, sceneObj.bgTop);
+      grad.addColorStop(1, sceneObj.bgBot);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // 远景钟楼剪影与暖光窗格
+      ctx.fillStyle = 'rgba(10, 15, 28, 0.55)';
+      ctx.fillRect(w * 0.08, h * 0.14, w * 0.16, h * 0.58);
+      ctx.beginPath();
+      ctx.moveTo(w * 0.07, h * 0.14);
+      ctx.lineTo(w * 0.16, h * 0.05);
+      ctx.lineTo(w * 0.25, h * 0.14);
+      ctx.closePath();
+      ctx.fill();
+
+      // 地板透视带
+      const floorY = h * 0.72;
+      ctx.fillStyle = 'rgba(8, 12, 22, 0.78)';
+      ctx.fillRect(0, floorY, w, h - floorY);
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.18)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, floorY);
+      ctx.lineTo(w, floorY);
+      ctx.stroke();
+
+      // 雨夜细雨粒子
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.22)';
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 42; i++) {
+        const rx = ((i * 197 + timeSec * 140) % (w + 120)) - 60;
+        const ry = ((i * 89 + timeSec * 420) % h);
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 8, ry + 18);
+        ctx.stroke();
+      }
+    }
+
+    // 分层 2D 角色立绘绘制（支持林默、周明、陈默、辩护剪影/主角）
+    function drawCharacterPortrait(charId, cx, cy, scale, emotion, timeSec) {
+      ctx.save();
+      const bob = Math.sin(timeSec * 3.2) * (emotion === 'sweat' ? 4 : 2);
+      const shakeX = emotion === 'objection' ? Math.sin(timeSec * 55) * 6 : 0;
+      ctx.translate(cx + shakeX, cy + bob);
+      ctx.scale(scale, scale);
+
+      const palette = {
+        lin: { hair: '#334155', coat: '#38bdf8', shirt: '#f8fafc', tie: '#fbbf24', skin: '#fde6d8' },
+        zhou: { hair: '#451a03', coat: '#3f3f46', shirt: '#e4e4e7', tie: '#ef4444', skin: '#f5d0c5' },
+        chen: { hair: '#475569', coat: '#1e293b', shirt: '#cbd5e1', tie: '#a855f7', skin: '#f3d5c8' },
+        lawyer: { hair: '#1e293b', coat: '#1d4ed8', shirt: '#ffffff', tie: '#e11d48', skin: '#fde6d8' }
+      }[charId] || { hair: '#334155', coat: '#38bdf8', shirt: '#f8fafc', tie: '#fbbf24', skin: '#fde6d8' };
+
+      // 背后柔和光晕
+      const aura = ctx.createRadialGradient(0, -10, 10, 0, -10, 95);
+      aura.addColorStop(0, emotion === 'objection' ? 'rgba(244, 63, 94, 0.35)' : 'rgba(251, 191, 36, 0.18)');
+      aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, -10, 95, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 躯干与西装/外套
+      ctx.fillStyle = palette.coat;
+      ctx.beginPath();
+      ctx.moveTo(-46, 95);
+      ctx.lineTo(-34, 14);
+      ctx.lineTo(34, 14);
+      ctx.lineTo(46, 95);
+      ctx.closePath();
+      ctx.fill();
+
+      // 衬衫领与领带
+      ctx.fillStyle = palette.shirt;
+      ctx.beginPath();
+      ctx.moveTo(-14, 14);
+      ctx.lineTo(0, 56);
+      ctx.lineTo(14, 14);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = palette.tie;
+      ctx.beginPath();
+      ctx.moveTo(-4, 18);
+      ctx.lineTo(4, 18);
+      ctx.lineTo(6, 54);
+      ctx.lineTo(0, 64);
+      ctx.lineTo(-6, 54);
+      ctx.closePath();
+      ctx.fill();
+
+      // 头部
+      ctx.fillStyle = palette.skin;
+      ctx.beginPath();
+      ctx.ellipse(0, -24, 28, 34, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 头发
+      ctx.fillStyle = palette.hair;
+      ctx.beginPath();
+      ctx.ellipse(0, -38, 31, 22, 0, Math.PI, Math.PI * 2);
+      ctx.lineTo(30, -18);
+      ctx.lineTo(18, -28);
+      ctx.lineTo(0, -22);
+      ctx.lineTo(-18, -28);
+      ctx.lineTo(-30, -18);
+      ctx.closePath();
+      ctx.fill();
+
+      // 眉毛与眼睛（随情绪变化）
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2.5;
+      if (emotion === 'sweat' || emotion === 'objection') {
+        // 慌张/震惊八字眉
+        ctx.beginPath();
+        ctx.moveTo(-18, -32); ctx.lineTo(-6, -27);
+        ctx.moveTo(18, -32); ctx.lineTo(6, -27);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(-18, -30); ctx.lineTo(-6, -32);
+        ctx.moveTo(18, -30); ctx.lineTo(6, -32);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(-10, -21, 3.4, 0, Math.PI * 2);
+      ctx.arc(10, -21, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 嘴巴
+      ctx.strokeStyle = '#7f1d1d';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      if (emotion === 'sweat') {
+        ctx.arc(0, -9, 5, 0, Math.PI * 2);
+      } else if (emotion === 'objection') {
+        ctx.moveTo(-8, -9); ctx.lineTo(0, -14); ctx.lineTo(8, -9);
+      } else {
+        ctx.arc(0, -11, 7, 0.15 * Math.PI, 0.85 * Math.PI);
+      }
+      ctx.stroke();
+
+      // 慌张冷汗水滴
+      if (emotion === 'sweat' || emotion === 'objection') {
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(24, -36);
+        ctx.quadraticCurveTo(30, -24, 24, -20);
+        ctx.quadraticCurveTo(18, -24, 24, -36);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    function drawHotspots(sceneObj, timeSec) {
+      sceneObj.hotspots.forEach(hs => {
+        const hx = hs.x * canvas.width;
+        const hy = hs.y * canvas.height;
+        const isDone = hs.evId && state.collected.has(hs.evId);
+        const isHover = state.hoveredHotspot && state.hoveredHotspot.id === hs.id;
+
+        if (hs.charId) {
+          drawCharacterPortrait(hs.charId, hx, hy, 1.15, isHover ? 'confident' : 'calm', timeSec);
+        } else {
+          // 现场物品光圈标记
+          const pulse = 1 + Math.sin(timeSec * 4) * 0.12;
+          ctx.save();
+          ctx.translate(hx, hy);
+          ctx.strokeStyle = isDone ? 'rgba(52, 211, 153, 0.7)' : 'rgba(251, 191, 36, 0.9)';
+          ctx.lineWidth = isHover ? 3 : 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 18 * pulse, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = isDone ? '#34d399' : '#fbbf24';
+          ctx.beginPath();
+          ctx.arc(0, 0, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 悬浮标签
+        ctx.save();
+        ctx.font = 'bold 12px sans-serif';
+        const tagText = isDone ? `${hs.label} [已记录]` : hs.label;
+        const tw = ctx.measureText(tagText).width + 18;
+        const tx = hx - tw / 2;
+        const ty = hy - (hs.charId ? 88 : 42);
+        ctx.fillStyle = isHover ? 'rgba(251, 191, 36, 0.95)' : 'rgba(15, 23, 42, 0.88)';
+        ctx.beginPath();
+        ctx.roundRect(tx, ty, tw, 24, 7);
+        ctx.fill();
+        ctx.fillStyle = isHover ? '#0f172a' : '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tagText, hx, ty + 12);
+        ctx.restore();
+      });
+    }
+
+    // =========================================================================
+    // 4. 对话打字机、搜查与双重逆转逻辑
+    // =========================================================================
+    const speakerEl = document.getElementById('speakerName');
+    const dialogueEl = document.getElementById('dialogueText');
+    const choiceRowEl = document.getElementById('choiceRow');
+
+    function setDialogue(speaker, text, choices = []) {
+      state.activeSpeaker = speaker;
+      state.fullText = text;
+      state.charCursor = 0;
+      state.choiceList = choices;
+      speakerEl.textContent = speaker;
+      choiceRowEl.innerHTML = '';
+      choiceRowEl.classList.add('hidden');
+
+      if (state.typingTimer) clearInterval(state.typingTimer);
+      state.typingTimer = setInterval(() => {
+        state.charCursor += 2;
+        dialogueEl.textContent = state.fullText.slice(0, state.charCursor);
+        if (state.charCursor >= state.fullText.length) {
+          clearInterval(state.typingTimer);
+          state.typingTimer = null;
+          renderChoices();
+        }
+      }, 22);
+    }
+
+    function renderChoices() {
+      if (!state.choiceList || state.choiceList.length === 0) return;
+      choiceRowEl.innerHTML = '';
+      state.choiceList.forEach(ch => {
+        const b = document.createElement('button');
+        b.className = 'choice-btn';
+        b.textContent = ch.label;
+        b.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          ch.onPick();
+        });
+        choiceRowEl.appendChild(b);
+      });
+      choiceRowEl.classList.remove('hidden');
+    }
+
+    function enqueueLines(lines, afterDone = null) {
+      state.dialogueQueue = lines.slice();
+      state._afterQueue = afterDone;
+      consumeNextLine();
+    }
+
+    function consumeNextLine() {
+      if (state.typingTimer) {
+        clearInterval(state.typingTimer);
+        state.typingTimer = null;
+        dialogueEl.textContent = state.fullText;
+        renderChoices();
+        return;
+      }
+      if (state.dialogueQueue.length > 0) {
+        const [spk, txt] = state.dialogueQueue.shift();
+        setDialogue(spk, txt, []);
+      } else if (typeof state._afterQueue === 'function') {
+        const fn = state._afterQueue;
+        state._afterQueue = null;
+        fn();
+      }
+    }
+
+    document.getElementById('dialogueBox').addEventListener('click', () => {
+      if (!state.started) return;
+      consumeNextLine();
+    });
+
+    function triggerObjectionCutin(word = '异议！') {
+      const banner = document.getElementById('cutinBanner');
+      const wordEl = document.getElementById('cutinWord');
+      wordEl.textContent = word;
+      banner.classList.remove('hidden');
+      state.emotion = 'objection';
+      setTimeout(() => {
+        banner.classList.add('hidden');
+        state.emotion = 'sweat';
+      }, 480);
+    }
+
+    function updateComposureUI() {
+      document.getElementById('compText').textContent = `${state.composure} / ${state.maxComposure}`;
+      const wrap = document.getElementById('compPips');
+      wrap.innerHTML = '';
+      for (let i = 0; i < state.maxComposure; i++) {
+        const div = document.createElement('div');
+        div.className = 'comp-pip' + (i >= state.composure ? ' lost' : '');
+        wrap.appendChild(div);
+      }
+    }
+
+    function updateEvidenceUI() {
+      document.getElementById('evCount').textContent = String(state.collected.size);
+      const list = document.getElementById('evList');
+      list.innerHTML = '';
+      if (state.collected.size === 0) {
+        list.innerHTML = '<p style="font-size:12px;color:#94a3b8;margin-top:8px;">还没有记录到关键证物。点击场景中的发光点或人物去搜查吧。</p>';
+        return;
+      }
+      state.collected.forEach(id => {
+        const item = EVIDENCE_DB[id];
+        if (!item) return;
+        const card = document.createElement('div');
+        card.className = 'ev-card';
+        const canPresent = state.phase === 'trial';
+        card.innerHTML = `
+          <div class="ev-title"><span>${item.title}</span></div>
+          <div class="ev-desc">${item.desc}</div>
+          ${canPresent ? `<button class="ev-present-btn" data-ev="${id}">☝️ 出示此证物</button>` : ''}
+        `;
+        const btn = card.querySelector('.ev-present-btn');
+        if (btn) {
+          btn.addEventListener('click', () => handlePresentEvidence(id));
+        }
+        list.appendChild(card);
+      });
+    }
+
+    function enterTrialPhase() {
+      state.phase = 'trial';
+      state.rebuttalIdx = 0;
+      state.stmtIdx = 0;
+      state.sceneKey = 'alley';
+      document.querySelectorAll('.scene-chip').forEach(c => {
+        c.classList.toggle('current', c.dataset.scene === 'alley');
+      });
+      document.getElementById('phasePill').textContent = '证言质询 · 逆转庭审';
+      document.getElementById('trialBar').classList.remove('hidden');
+      renderRebuttalBar();
+      showCurrentStatement();
+    }
+
+    function renderRebuttalBar() {
+      const reb = REBUTTALS[state.rebuttalIdx];
+      document.getElementById('rebuttalTitle').textContent = reb.title;
+      const nav = document.getElementById('stmtNav');
+      nav.innerHTML = '';
+      reb.statements.forEach((st, idx) => {
+        const pill = document.createElement('button');
+        pill.className = 'stmt-pill' + (idx === state.stmtIdx ? ' active' : '');
+        pill.textContent = `第 ${idx + 1} 句`;
+        pill.addEventListener('click', () => {
+          state.stmtIdx = idx;
+          renderRebuttalBar();
+          showCurrentStatement();
+        });
+        nav.appendChild(pill);
+      });
+    }
+
+    function showCurrentStatement() {
+      const reb = REBUTTALS[state.rebuttalIdx];
+      const st = reb.statements[state.stmtIdx];
+      state.activeSpeaker = reb.witness;
+      setDialogue(reb.witnessName, st.text, []);
+    }
+
+    document.getElementById('btnPress').addEventListener('click', () => {
+      if (state.phase !== 'trial') return;
+      const reb = REBUTTALS[state.rebuttalIdx];
+      const st = reb.statements[state.stmtIdx];
+      state.emotion = 'sweat';
+      enqueueLines([
+        ['辩护律师', '等等，这句话我得好好追问一下！'],
+        st.pressReply
+      ], () => {
+        showCurrentStatement();
+      });
+    });
+
+    document.getElementById('btnOpenPresent').addEventListener('click', () => {
+      if (state.phase !== 'trial') return;
+      updateEvidenceUI();
+      document.getElementById('evidenceDrawer').classList.remove('hidden');
+    });
+
+    function handlePresentEvidence(evId) {
+      document.getElementById('evidenceDrawer').classList.add('hidden');
+      const reb = REBUTTALS[state.rebuttalIdx];
+      const st = reb.statements[state.stmtIdx];
+
+      if (st.contradicts === evId) {
+        triggerObjectionCutin('异议！');
+        enqueueLines([
+          st.hitLine,
+          ['周明', '唔……！你、你怎么知道钟楼那时断过电，连碎杯的细节都……！']
+        ], () => {
+          if (state.rebuttalIdx + 1 < REBUTTALS.length) {
+            state.rebuttalIdx += 1;
+            state.stmtIdx = 0;
+            renderRebuttalBar();
+            showCurrentStatement();
+          } else {
+            state.phase = 'resolved';
+            document.getElementById('trialBar').classList.add('hidden');
+            triggerObjectionCutin('逆转无罪！');
+            enqueueLines([
+              ['辩护律师', '假证言已经被彻底撕碎！真正的目击根本不存在，伪造现场的另有其人！'],
+              ['林默', '太好了……终于洗清嫌疑了！谢谢你，律师先生！']
+            ], () => {
+              document.getElementById('endTitle').textContent = '逆转无罪！';
+              document.getElementById('endSub').textContent = '第一话：雨夜钟楼与错位的证言 · 通关';
+              document.getElementById('endDesc').textContent = '你用逻辑与证物撕开了错位证言，成功为委托人争回了清白。后续更多剧集可在当前架构下继续扩充。';
+              document.getElementById('endModal').classList.remove('hidden');
+            });
+          }
+        });
+      } else {
+        state.composure = Math.max(0, state.composure - 1);
+        updateComposureUI();
+        state.emotion = 'confident';
+        enqueueLines([
+          ['辩护律师', `看这个——【${EVIDENCE_DB[evId]?.title || '证物'}】！`],
+          st.wrongReply
+        ], () => {
+          if (state.composure <= 0) {
+            state.phase = 'resolved';
+            document.getElementById('trialBar').classList.add('hidden');
+            document.getElementById('endTitle').textContent = '冷静耗尽';
+            document.getElementById('endSub').textContent = '差一点就能完成逆转';
+            document.getElementById('endDesc').textContent = '别灰心，再回想一下断电时间与现场碎杯的细节，重新调整出示的证物就能翻盘。';
+            document.getElementById('endModal').classList.remove('hidden');
+          } else {
+            showCurrentStatement();
+          }
+        });
+      }
+    }
+
+    // 场景点击搜查
+    canvas.addEventListener('mousemove', (e) => {
+      if (!state.started || state.phase !== 'investigate') {
+        state.hoveredHotspot = null;
+        return;
+      }
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const sc = SCENES[state.sceneKey];
+      state.hoveredHotspot = null;
+      for (const hs of sc.hotspots) {
+        const hx = hs.x * canvas.width;
+        const hy = hs.y * canvas.height;
+        if (Math.hypot(mx - hx, my - hy) <= hs.r) {
+          state.hoveredHotspot = hs;
+          break;
+        }
+      }
+    });
+
+    canvas.addEventListener('click', (e) => {
+      if (!state.started || state.phase !== 'investigate') return;
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const sc = SCENES[state.sceneKey];
+      for (const hs of sc.hotspots) {
+        const hx = hs.x * canvas.width;
+        const hy = hs.y * canvas.height;
+        if (Math.hypot(mx - hx, my - hy) <= hs.r + 8) {
+          if (hs.charId) state.activeSpeaker = hs.charId;
+          if (hs.evId && !state.collected.has(hs.evId)) {
+            state.collected.add(hs.evId);
+            updateEvidenceUI();
+          }
+          enqueueLines(hs.lines);
+          return;
+        }
+      }
+    });
+
+    // 场景切换按钮
+    document.querySelectorAll('.scene-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (state.phase !== 'investigate') return;
+        state.sceneKey = btn.dataset.scene;
+        document.querySelectorAll('.scene-chip').forEach(b => b.classList.remove('current'));
+        btn.classList.add('current');
+        setDialogue('场景移动', `来到了「${SCENES[state.sceneKey].name}」。点击可疑物品或人物进行调查。`);
+      });
+    });
+
+    document.getElementById('btnToggleEv').addEventListener('click', () => {
+      updateEvidenceUI();
+      document.getElementById('evidenceDrawer').classList.toggle('hidden');
+    });
+
+    document.getElementById('btnCloseEv').addEventListener('click', () => {
+      document.getElementById('evidenceDrawer').classList.add('hidden');
+    });
+
+    document.getElementById('btnToTrial').addEventListener('click', () => {
+      if (!state.started) return;
+      if (state.phase === 'investigate') {
+        enterTrialPhase();
+      }
+    });
+
+    document.getElementById('btnStartGame').addEventListener('click', () => {
+      state.started = true;
+      state.phase = 'investigate';
+      state.composure = state.maxComposure;
+      state.collected.clear();
+      updateComposureUI();
+      updateEvidenceUI();
+      document.getElementById('startModal').classList.add('hidden');
+      setDialogue('辩护手记', '搜查阶段开始！你可以切换三个场景调查线索、找人聊天，也可以随时点右上角「进入质询逆转」发起挑战。');
+    });
+
+    document.getElementById('btnReplay').addEventListener('click', () => {
+      document.getElementById('endModal').classList.add('hidden');
+      document.getElementById('startModal').classList.remove('hidden');
+      state.started = false;
+      state.phase = 'investigate';
+      document.getElementById('phasePill').textContent = '自由搜查';
+      document.getElementById('trialBar').classList.add('hidden');
+    });
+
+    // =========================================================================
+    // 5. 渲染循环
+    // =========================================================================
+    function renderLoop(nowMs) {
+      requestAnimationFrame(renderLoop);
+      const t = nowMs * 0.001;
+      const sc = SCENES[state.sceneKey] || SCENES.cafe;
+
+      drawBackground(sc, t);
+      drawHotspots(sc, t);
+
+      // 逆转质询阶段在舞台中央呈现证人大型立绘
+      if (state.phase === 'trial') {
+        const reb = REBUTTALS[state.rebuttalIdx];
+        drawCharacterPortrait(reb.witness, canvas.width * 0.5, canvas.height * 0.42, 1.55, state.emotion, t);
+      }
+    }
+
+    updateComposureUI();
+    updateEvidenceUI();
+    requestAnimationFrame(renderLoop);
+  })();
+  </script>
+</body>
+</html>
