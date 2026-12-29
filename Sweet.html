@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>蜜糖工坊 3D // 第一视角甜品店模拟经营</title>
+  <style>
+    :root {
+      --bg: #140e12;
+      --panel: rgba(28, 19, 25, 0.92);
+      --line: rgba(251, 207, 232, 0.22);
+      --cream: #fff5eb;
+      --caramel: #f59e0b;
+      --berry: #fb7185;
+      --matcha: #34d399;
+      --sky: #38bdf8;
+      --muted: #cbb5be;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--cream);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    .hidden { display: none !important; }
+
+    #sceneWrap {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    /* 顶部经营状态栏 */
+    .top-hud {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(960px, 96vw);
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 14px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .btn {
+      padding: 6px 12px;
+      border-radius: 9px;
+      border: none;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      color: #1f1218;
+      background: linear-gradient(90deg, var(--caramel), #fbbf24);
+    }
+
+    .btn-pink {
+      background: linear-gradient(90deg, var(--berry), #f472b6);
+      color: #fff;
+    }
+
+    .btn-mint {
+      background: linear-gradient(90deg, var(--matcha), #2dd4bf);
+      color: #09221b;
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--cream);
+      border: 1px solid var(--line);
+    }
+
+    /* 前台顾客气泡悬浮层 */
+    #customerBubbles {
+      position: fixed;
+      inset: 0;
+      z-index: 12;
+      pointer-events: none;
+    }
+
+    .c-bubble {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: rgba(255, 250, 244, 0.96);
+      color: #24141b;
+      border: 2px solid var(--caramel);
+      border-radius: 12px;
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: 900;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    .c-bubble::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -6px;
+      transform: translateX(-50%);
+      border-width: 6px 6px 0;
+      border-style: solid;
+      border-color: var(--caramel) transparent transparent transparent;
+    }
+
+    /* 底部操作台控制台（第一视角快捷拿料/加工/出餐/视角） */
+    .station-dock {
+      position: fixed;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(960px, 97vw);
+      z-index: 25;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 10px 12px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+    }
+
+    .dock-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+
+    .hand-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    @media (max-width: 720px) {
+      .hand-strip { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .slot-card {
+      background: rgba(16, 10, 14, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 11px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 5px;
+    }
+
+    .stock-bar {
+      height: 5px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    .stock-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--matcha), var(--caramel));
+    }
+
+    /* 弹窗遮罩 */
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      background: rgba(9, 6, 8, 0.82);
+      backdrop-filter: blur(6px);
+    }
+
+    .modal-card {
+      width: min(760px, 96vw);
+      max-height: 86vh;
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1.5px solid var(--line);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.85);
+    }
+
+    .recipe-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .recipe-item {
+      background: rgba(15, 10, 13, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 11.5px;
+      line-height: 1.5;
+    }
+
+    .toast {
+      position: fixed;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      padding: 7px 18px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 900;
+      color: #1f1218;
+      background: linear-gradient(90deg, var(--caramel), var(--berry));
+      pointer-events: none;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+  </style>
+</head>
+<body>
+
+  <div id="sceneWrap"></div>
+  <div id="customerBubbles"></div>
+
+  <!-- 顶部 HUD -->
+  <div class="top-hud">
+    <div class="hud-group">
+      <span class="chip" style="color:var(--caramel);" id="lvlChip">第 1 关 · 早晨甜香</span>
+      <span class="chip" style="color:var(--mint);">营收 $<span id="moneyVal">0</span> / $<span id="goalVal">260</span></span>
+      <span class="chip" style="color:var(--berry);" id="timerChip">⏱️ 01:45</span>
+    </div>
+    <div class="hud-group">
+      <button class="btn btn-ghost" id="btnTutorial">📖 制作教程</button>
+      <button class="btn btn-mint" id="btnUpgrades">🔧 设施升级</button>
+      <button class="btn btn-pink" id="btnLevels">🗺️ 关卡选择</button>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden">已交付甜点！</div>
+
+  <!-- 底部第一视角工作台操作面板 -->
+  <div class="station-dock">
+    <div class="dock-top">
+      <div>
+        <strong style="color:var(--caramel);" id="heldStatus">当前手持：空手</strong>
+        <span style="color:var(--muted);margin-left:8px;" id="machineStatus">加工台：空闲</span>
+      </div>
+      <div class="hud-group">
+        <button class="btn btn-ghost" id="btnCamLeft">◀ 望向左吧台</button>
+        <button class="btn btn-ghost" id="btnCamFront">▲ 看向前台与餐桌</button>
+        <button class="btn btn-ghost" id="btnCamRight">望向右吧台 ▶</button>
+        <button class="btn btn-mint" id="btnRestockAll">一键补货</button>
+      </div>
+    </div>
+
+    <div class="hand-strip" id="stationSlots"></div>
+  </div>
+
+  <!-- 甜品制作教程弹窗 -->
+  <div class="modal-bg hidden" id="tutorialModal">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:18px;color:var(--caramel);">📖 甜品制作与搭配教程</h3>
+        <button class="btn btn-ghost" id="closeTutorial">关闭</button>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin-top:4px;">
+        玩法流程：1. 点击下方原料或直接点 3D 餐桌上的原料取料（可连续拿 2 种原料做特色搭配） → 2. 点“放入加工机制作” → 3. 成品完成后点“交付前台顾客”（若解锁“自动交付”会自动送出）。
+      </p>
+      <div class="recipe-grid" id="recipeList"></div>
+    </div>
+  </div>
+
+  <!-- 设施升级弹窗 -->
+  <div class="modal-bg hidden" id="upgradeModal">
+    <div class="modal-card" style="max-width:560px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:18px;color:var(--mint);">🔧 甜品店设施升级</h3>
+        <button class="btn btn-ghost" id="closeUpgrades">关闭</button>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin-top:4px;">当前可用资金：<strong>$<span id="upMoney">0</span></strong></p>
+      <div id="upgradeList" style="display:flex;flex-direction:column;gap:8px;margin-top:12px;"></div>
+    </div>
+  </div>
+
+  <!-- 关卡选择与结算弹窗 -->
+  <div class="modal-bg hidden" id="levelModal">
+    <div class="modal-card" style="max-width:540px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="font-size:18px;color:var(--berry);" id="lvlModalTitle">🗺️ 营业关卡选择</h3>
+        <button class="btn btn-ghost" id="closeLevels">关闭</button>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin-top:4px;" id="lvlModalSub">在限定时间内完成目标营业额即可通关，资金可用于升级设施。</p>
+      <div id="levelList" style="display:flex;flex-direction:column;gap:8px;margin-top:12px;"></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script>
+  (() => {
+    // 原材料定义（4 类核心原料，组合出 6 款甜品与多种搭配）
+    const INGREDIENTS = [
+      { id: 'dough', name: '酥脆蛋奶底', color: 0xfde68a, icon: '🥧' },
+      { id: 'cream', name: '香草鲜奶油', color: 0xfffbeb, icon: '🍦' },
+      { id: 'berry', name: '鲜果莓/芒', color: 0xf43f5e, icon: '🍓' },
+      { id: 'matcha', name: '抹茶/巧克力', color: 0x10b981, icon: '🍵' }
+    ];
+
+    // 6 款甜品配方与搭配说明
+    const RECIPES = [
+      {
+        id: 'pudding',
+        name: '焦糖脆壳布丁',
+        pairHint: '蛋奶底 + 鲜奶油',
+        ings: ['dough', 'cream'],
+        price: 65,
+        cookSec: 2.4,
+        dishType: 'pudding',
+        guide: '先取“酥脆蛋奶底”，再搭配“香草鲜奶油”，入炉烘烤出焦糖脆壳。'
+      },
+      {
+        id: 'mille',
+        name: '莓果千层蛋糕',
+        pairHint: '蛋奶底 + 鲜果莓/芒',
+        ings: ['dough', 'berry'],
+        price: 85,
+        cookSec: 2.8,
+        dishType: 'mille',
+        guide: '千层酥皮叠加鲜果夹心，适合喜欢清爽果香的顾客。'
+      },
+      {
+        id: 'matcha_cup',
+        name: '抹茶熔岩杯',
+        pairHint: '鲜奶油 + 抹茶/巧克力',
+        ings: ['cream', 'matcha'],
+        price: 90,
+        cookSec: 2.8,
+        dishType: 'matcha_cup',
+        guide: '浓郁抹茶/可可搭配绵密奶油，甜而不腻的高人气单品。'
+      },
+      {
+        id: 'puff',
+        name: '鲜果奶油泡芙',
+        pairHint: '鲜奶油 + 鲜果莓/芒',
+        ings: ['cream', 'berry'],
+        price: 80,
+        cookSec: 2.5,
+        dishType: 'puff',
+        guide: '蓬松奶油托起新鲜果粒，出餐节奏快、翻台效率高。'
+      },
+      {
+        id: 'choco_tart',
+        name: '皇家甘纳许塔',
+        pairHint: '蛋奶底 + 抹茶/巧克力',
+        ings: ['dough', 'matcha'],
+        price: 105,
+        cookSec: 3.2,
+        dishType: 'choco_tart',
+        guide: '酥脆塔底盛满丝滑可可/抹茶甘纳许，单价高、利润丰厚。'
+      },
+      {
+        id: 'royal_parfait',
+        name: '星耀双果圣代',
+        pairHint: '鲜果莓/芒 + 抹茶/巧克力',
+        ings: ['berry', 'matcha'],
+        price: 125,
+        cookSec: 3.4,
+        dishType: 'royal_parfait',
+        guide: '果香与茶巧双拼豪华搭配，高阶关卡顾客最爱点的高客单价甜品。'
+      }
+    ];
+
+    const LEVELS = [
+      { id: 1, name: '第 1 关 · 早晨甜香', goal: 260, timeSec: 110, spawnInterval: 4.5, maxCustomers: 3, allowedRecipes: ['pudding', 'mille', 'puff'] },
+      { id: 2, name: '第 2 关 · 午后茶歇', goal: 480, timeSec: 115, spawnInterval: 3.8, maxCustomers: 4, allowedRecipes: ['pudding', 'mille', 'matcha_cup', 'puff'] },
+      { id: 3, name: '第 3 关 · 莓果派对', goal: 760, timeSec: 120, spawnInterval: 3.3, maxCustomers: 4, allowedRecipes: ['mille', 'puff', 'choco_tart', 'royal_parfait'] },
+      { id: 4, name: '第 4 关 · 晚间高峰', goal: 1120, timeSec: 125, spawnInterval: 2.8, maxCustomers: 5, allowedRecipes: ['pudding', 'mille', 'matcha_cup', 'puff', 'choco_tart', 'royal_parfait'] },
+      { id: 5, name: '第 5 关 · 蜜糖庆典', goal: 1600, timeSec: 130, spawnInterval: 2.4, maxCustomers: 5, allowedRecipes: ['pudding', 'mille', 'matcha_cup', 'puff', 'choco_tart', 'royal_parfait'] }
+    ];
+
+    // 经营状态与设施升级等级
+    const state = {
+      lvlIdx: 0,
+      money: 180,
+      timeLeft: 110,
+      running: true,
+      camYaw: 0,
+      targetCamYaw: 0,
+      stock: { dough: 12, cream: 12, berry: 12, matcha: 12 },
+      heldIngs: [],
+      readyDish: null, // { recipe }
+      machine: { busy: false, progress: 0, duration: 2.5, recipe: null },
+      upgrades: {
+        speedLv: 1,     // 加速机器制作
+        autoStock: false, // 自动一键补货
+        autoServe: false  // 甜点制作完成自动交付
+      },
+      customers: [] // { id, name, recipe, x, z, targetX, targetZ, served, mesh, bubbleEl }
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 1400);
+    }
+
+    // =========================================================================
+    // 第一视角 3D 甜品店场景（精细甜点与立体分件顾客建模）
+    // =========================================================================
+    const wrap = document.getElementById('sceneWrap');
+    const bubblesLayer = document.getElementById('customerBubbles');
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x23171e);
+    scene.fog = new THREE.FogExp2(0x23171e, 0.022);
+
+    // 第一视角相机：站在吧台后方（z = 5.4, y = 2.15），望向前台与餐桌
+    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.2, 100);
+    camera.position.set(0, 2.15, 5.4);
+    camera.lookAt(0, 1.35, -3.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    wrap.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xfff1e6, 0x3b232e, 1.35));
+    const warmKey = new THREE.DirectionalLight(0xffe4b5, 1.5);
+    warmKey.position.set(6, 11, 7);
+    scene.add(warmKey);
+    const rimLight = new THREE.PointLight(0xffb4c8, 1.2, 24);
+    rimLight.position.set(-4, 4, -2);
+    scene.add(rimLight);
+
+    // 温暖木纹地板与甜品店墙壁
+    const floor = new THREE.Mesh(
+      new THREE.BoxGeometry(18, 0.3, 18),
+      new THREE.MeshStandardMaterial({ color: 0x5c3a28, roughness: 0.7 })
+    );
+    floor.position.set(0, -0.15, 0);
+    scene.add(floor);
+
+    const backWall = new THREE.Mesh(
+      new THREE.BoxGeometry(18, 6.5, 0.4),
+      new THREE.MeshStandardMaterial({ color: 0x3a242c, roughness: 0.85 })
+    );
+    backWall.position.set(0, 3.1, -7.8);
+    scene.add(backWall);
+
+    // 前方吧台/餐桌台面（z = 1.6）
+    const counter = new THREE.Mesh(
+      new THREE.BoxGeometry(11.5, 1.15, 1.6),
+      new THREE.MeshStandardMaterial({ color: 0xfaf3eb, roughness: 0.35 })
+    );
+    counter.position.set(0, 0.57, 1.6);
+    scene.add(counter);
+
+    const counterTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(11.6, 0.14, 1.68),
+      new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.4 })
+    );
+    counterTrim.position.set(0, 1.12, 1.6);
+    scene.add(counterTrim);
+
+    // 3D 甜点加工机（位于右侧吧台）
+    const machineGroup = new THREE.Group();
+    const mBase = new THREE.Mesh(
+      new THREE.BoxGeometry(1.7, 1.05, 1.4),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.4, roughness: 0.3 })
+    );
+    mBase.position.y = 0.525;
+    machineGroup.add(mBase);
+
+    const mDome = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.62, 0.68, 0.65, 24),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.3, roughness: 0.25 })
+    );
+    mDome.position.y = 1.35;
+    machineGroup.add(mDome);
+    machineGroup.position.set(3.8, 1.15, 1.6);
+    scene.add(machineGroup);
+
+    // 精致甜品 3D 建模器（组合多段曲面与饰品，拒绝简单单块）
+    function buildDetailedDessertMesh(dishType) {
+      const g = new THREE.Group();
+
+      // 盘子/底座（车削 lathe 轮廓）
+      const platePts = [
+        new THREE.Vector2(0.0, 0.0),
+        new THREE.Vector2(0.68, 0.0),
+        new THREE.Vector2(0.75, 0.07),
+        new THREE.Vector2(0.62, 0.11),
+        new THREE.Vector2(0.0, 0.11)
+      ];
+      const plate = new THREE.Mesh(
+        new THREE.LatheGeometry(platePts, 28),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, metalness: 0.1 })
+      );
+      g.add(plate);
+
+      if (dishType === 'pudding') {
+        const cup = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.42, 0.32, 0.42, 24),
+          new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.25 })
+        );
+        cup.position.y = 0.31;
+        g.add(cup);
+        const glaze = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.41, 0.41, 0.08, 24),
+          new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.15, metalness: 0.3 })
+        );
+        glaze.position.y = 0.54;
+        g.add(glaze);
+      } else if (dishType === 'mille') {
+        for (let i = 0; i < 3; i++) {
+          const layer = new THREE.Mesh(
+            new THREE.BoxGeometry(0.78, 0.11, 0.66),
+            new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0xf3d5a5 : 0xfffdf9, roughness: 0.5 })
+          );
+          layer.position.y = 0.17 + i * 0.12;
+          g.add(layer);
+        }
+        const berry = new THREE.Mesh(
+          new THREE.SphereGeometry(0.14, 16, 16),
+          new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.3 })
+        );
+        berry.position.set(0, 0.56, 0);
+        g.add(berry);
+      } else if (dishType === 'matcha_cup') {
+        const cup = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.38, 0.3, 0.46, 24),
+          new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.3 })
+        );
+        cup.position.y = 0.34;
+        g.add(cup);
+        const swirl = new THREE.Mesh(
+          new THREE.TorusGeometry(0.22, 0.09, 14, 24),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
+        );
+        swirl.rotation.x = Math.PI / 2;
+        swirl.position.y = 0.62;
+        g.add(swirl);
+      } else if (dishType === 'puff') {
+        const shell = new THREE.Mesh(
+          new THREE.SphereGeometry(0.42, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.62),
+          new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.55 })
+        );
+        shell.position.y = 0.12;
+        g.add(shell);
+        const creamTop = new THREE.Mesh(
+          new THREE.ConeGeometry(0.26, 0.34, 20),
+          new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.35 })
+        );
+        creamTop.position.y = 0.52;
+        g.add(creamTop);
+      } else {
+        // 塔/圣代组合造型
+        const tart = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.48, 0.36, 0.24, 24),
+          new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.5 })
+        );
+        tart.position.y = 0.23;
+        g.add(tart);
+        const gan = new THREE.Mesh(
+          new THREE.SphereGeometry(0.36, 20, 16),
+          new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.2, metalness: 0.25 })
+        );
+        gan.position.y = 0.36;
+        g.add(gan);
+      }
+
+      return g;
+    }
+
+    let heldMeshGroup = null;
+    function refreshHeld3DMesh() {
+      if (heldMeshGroup) {
+        scene.remove(heldMeshGroup);
+        heldMeshGroup = null;
+      }
+      if (state.readyDish) {
+        heldMeshGroup = buildDetailedDessertMesh(state.readyDish.recipe.dishType);
+        heldMeshGroup.position.set(0, 1.35, 2.2);
+        heldMeshGroup.scale.setScalar(0.95);
+        scene.add(heldMeshGroup);
+      } else if (state.heldIngs.length > 0) {
+        heldMeshGroup = new THREE.Group();
+        state.heldIngs.forEach((ingId, idx) => {
+          const def = INGREDIENTS.find(x => x.id === ingId);
+          const m = new THREE.Mesh(
+            new THREE.SphereGeometry(0.24, 16, 16),
+            new THREE.MeshStandardMaterial({ color: def ? def.color : 0xffffff, roughness: 0.4 })
+          );
+          m.position.set(-0.22 + idx * 0.44, 1.32, 2.2);
+          heldMeshGroup.add(m);
+        });
+        scene.add(heldMeshGroup);
+      }
+    }
+
+    // 立体分件顾客建模（头、发饰、围裙躯干、双臂、双腿）
+    function buildDetailedCustomerMesh(variantIdx) {
+      const g = new THREE.Group();
+      const shirtColors = [0xf472b6, 0x38bdf8, 0xa78bfa, 0xfbbf24];
+      const skinColor = 0xfde2c8;
+      const hairColors = [0x3b2314, 0x1e1b4b, 0x7c2d12, 0x4a2c2a];
+
+      const shirtCol = shirtColors[variantIdx % shirtColors.length];
+      const hairCol = hairColors[variantIdx % hairColors.length];
+
+      // 双腿
+      [-0.22, 0.22].forEach(lx => {
+        const leg = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.13, 0.11, 0.85, 14),
+          new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 })
+        );
+        leg.position.set(lx, 0.425, 0);
+        g.add(leg);
+      });
+
+      // 躯干与围裙
+      const torso = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.36, 0.42, 1.05, 18),
+        new THREE.MeshStandardMaterial({ color: shirtCol, roughness: 0.55 })
+      );
+      torso.position.y = 1.32;
+      g.add(torso);
+
+      // 双臂
+      [-0.48, 0.48].forEach(ax => {
+        const arm = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.1, 0.09, 0.76, 12),
+          new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.5 })
+        );
+        arm.position.set(ax, 1.35, 0.08);
+        arm.rotation.x = -0.35;
+        g.add(arm);
+      });
+
+      // 头部 + 头发/发饰
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.36, 22, 20),
+        new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.45 })
+      );
+      head.position.y = 2.18;
+      g.add(head);
+
+      const hairCap = new THREE.Mesh(
+        new THREE.SphereGeometry(0.38, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.55),
+        new THREE.MeshStandardMaterial({ color: hairCol, roughness: 0.6 })
+      );
+      hairCap.position.y = 2.22;
+      g.add(hairCap);
+
+      return g;
+    }
+
+    let nextCustomerId = 1;
+    function spawnCustomer() {
+      const lvl = LEVELS[state.lvlIdx];
+      if (state.customers.length >= lvl.maxCustomers) return;
+
+      const recId = lvl.allowedRecipes[Math.floor(Math.random() * lvl.allowedRecipes.length)];
+      const recipe = RECIPES.find(r => r.id === recId) || RECIPES[0];
+      const slotX = -3.6 + (state.customers.length % 4) * 2.4;
+      const targetZ = -0.65;
+
+      const variant = nextCustomerId++;
+      const mesh = buildDetailedCustomerMesh(variant);
+      mesh.position.set(slotX, 0, -6.5);
+      scene.add(mesh);
+
+      const bubbleEl = document.createElement('div');
+      bubbleEl.className = 'c-bubble';
+      bubbleEl.innerHTML = `<div>想要：${recipe.name}</div><div style="font-size:10px;color:#b45309;">${recipe.pairHint} · $${recipe.price}</div>`;
+      bubblesLayer.appendChild(bubbleEl);
+
+      state.customers.push({
+        id: variant,
+        recipe,
+        x: slotX,
+        z: -6.5,
+        targetX: slotX,
+        targetZ,
+        served: false,
+        mesh,
+        bubbleEl
+      });
+    }
+
+    // =========================================================================
+    // 核心操作：取原料、制作甜点、交付顾客、补货与升级
+    // =========================================================================
+    function takeIngredient(ingId) {
+      if (!state.running) return;
+      if (state.readyDish) {
+        showToast('手上已有成品甜点，先交付给顾客！');
+        return;
+      }
+      if ((state.stock[ingId] || 0) <= 0) {
+        showToast('该原料已售罄，请点“一键补货”！');
+        return;
+      }
+      if (state.heldIngs.length >= 2) {
+        showToast('最多同时拿 2 种原料搭配，请先放入加工机！');
+        return;
+      }
+      state.stock[ingId] -= 1;
+      state.heldIngs.push(ingId);
+      if (state.upgrades.autoStock && state.stock[ingId] <= 2) {
+        state.stock[ingId] = 12;
+      }
+      refreshHeld3DMesh();
+      renderStationDock();
+    }
+
+    function matchRecipeFromHeld(ings) {
+      const sorted = ings.slice().sort().join('+');
+      return RECIPES.find(r => r.ings.slice().sort().join('+') === sorted) || null;
+    }
+
+    function startCooking() {
+      if (!state.running) return;
+      if (state.machine.busy) {
+        showToast('加工机正在制作中，请稍候！');
+        return;
+      }
+      if (state.heldIngs.length < 2) {
+        showToast('请先拿取 2 种原料进行甜点搭配！');
+        return;
+      }
+      const matched = matchRecipeFromHeld(state.heldIngs);
+      if (!matched) {
+        showToast('这组原料暂无法合成甜点，请换一种搭配（可点“制作教程”查看）');
+        return;
+      }
+
+      state.heldIngs = [];
+      refreshHeld3DMesh();
+
+      const speedFactor = 1 + (state.upgrades.speedLv - 1) * 0.28;
+      state.machine.busy = true;
+      state.machine.recipe = matched;
+      state.machine.duration = matched.cookSec / speedFactor;
+      state.machine.progress = 0;
+      renderStationDock();
+      showToast(`开始制作「${matched.name}」`);
+    }
+
+    function serveCustomer() {
+      if (!state.running || !state.readyDish) return;
+      const targetCust = state.customers.find(c => !c.served && c.recipe.id === state.readyDish.recipe.id);
+      if (!targetCust) {
+        showToast('当前前台没有顾客点这款甜点，换一款或等下一位顾客！');
+        return;
+      }
+      completeCustomerOrder(targetCust, state.readyDish.recipe);
+      state.readyDish = null;
+      refreshHeld3DMesh();
+      renderStationDock();
+    }
+
+    function completeCustomerOrder(cust, recipe) {
+      cust.served = true;
+      state.money += recipe.price;
+      showToast(`✅ 交付「${recipe.name}」赚得 $${recipe.price}！`);
+      if (cust.bubbleEl) cust.bubbleEl.remove();
+      scene.remove(cust.mesh);
+      state.customers = state.customers.filter(c => c.id !== cust.id);
+      syncHud();
+      checkLevelGoal();
+    }
+
+    function restockAll(silent = false) {
+      const cost = silent ? 0 : 25;
+      if (!silent && state.money < cost) {
+        showToast('资金不足 $25，先出餐赚取营收吧！');
+        return;
+      }
+      if (!silent) state.money -= cost;
+      INGREDIENTS.forEach(i => { state.stock[i.id] = 12; });
+      syncHud();
+      renderStationDock();
+      if (!silent) showToast('已补满全部原料（-$25）');
+    }
+
+    function checkLevelGoal() {
+      const lvl = LEVELS[state.lvlIdx];
+      if (state.money >= lvl.goal) {
+        state.running = false;
+        openLevelModal(true, `🎉 恭喜通关「${lvl.name}」！已赚取 $${state.money}（目标 $${lvl.goal}）`);
+      }
+    }
+
+    // =========================================================================
+    // UI 渲染：工作台、教程、设施升级、关卡选择
+    // =========================================================================
+    function syncHud() {
+      const lvl = LEVELS[state.lvlIdx];
+      document.getElementById('lvlChip').textContent = lvl.name;
+      document.getElementById('moneyVal').textContent = String(state.money);
+      document.getElementById('goalVal').textContent = String(lvl.goal);
+      const mm = Math.floor(state.timeLeft / 60);
+      const ss = Math.floor(state.timeLeft % 60);
+      document.getElementById('timerChip').textContent = `⏱️ ${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+    }
+
+    function renderStationDock() {
+      const heldNames = state.heldIngs.map(id => INGREDIENTS.find(x => x.id === id)?.name).filter(Boolean);
+      const heldEl = document.getElementById('heldStatus');
+      if (state.readyDish) {
+        heldEl.textContent = `当前手持：成品「${state.readyDish.recipe.name}」`;
+      } else {
+        heldEl.textContent = `当前手持：${heldNames.length ? heldNames.join(' + ') : '空手'}`;
+      }
+
+      const mEl = document.getElementById('machineStatus');
+      if (state.machine.busy && state.machine.recipe) {
+        const pct = Math.min(100, Math.round((state.machine.progress / state.machine.duration) * 100));
+        mEl.textContent = `加工机：正在制作「${state.machine.recipe.name}」(${pct}%)`;
+      } else {
+        mEl.textContent = `加工机：空闲（速度 Lv.${state.upgrades.speedLv}）`;
+      }
+
+      const grid = document.getElementById('stationSlots');
+      grid.innerHTML = '';
+
+      // 4 张原料卡槽
+      INGREDIENTS.forEach(ing => {
+        const cnt = state.stock[ing.id] || 0;
+        const card = document.createElement('div');
+        card.className = 'slot-card';
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:12px;">${ing.icon} ${ing.name}</strong>
+            <span style="font-size:11px;color:var(--mint);">${cnt}/12</span>
+          </div>
+          <div class="stock-bar"><div class="stock-fill" style="width:${(cnt / 12) * 100}%;"></div></div>
+          <button class="btn btn-ghost" style="padding:4px 8px;font-size:11px;">取用原料</button>
+        `;
+        card.querySelector('button').addEventListener('click', () => takeIngredient(ing.id));
+        grid.appendChild(card);
+      });
+
+      // 加工与交付快捷按钮卡槽
+      const actCard = document.createElement('div');
+      actCard.className = 'slot-card';
+      actCard.style.gridColumn = 'span 4';
+      actCard.style.flexDirection = 'row';
+      actCard.style.alignItems = 'center';
+      actCard.style.justifyContent = 'space-between';
+      actCard.innerHTML = `
+        <div style="font-size:11.5px;color:var(--muted);">
+          搭配提示：任选 2 种原料入机合成甜点，完成后交付对应顾客得赏金
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn" id="btnCookNow">🔥 放入加工机制作</button>
+          <button class="btn btn-pink" id="btnServeNow">🍰 交付前台顾客</button>
+        </div>
+      `;
+      actCard.querySelector('#btnCookNow').addEventListener('click', startCooking);
+      actCard.querySelector('#btnServeNow').addEventListener('click', serveCustomer);
+      grid.appendChild(actCard);
+    }
+
+    function renderTutorialModal() {
+      const list = document.getElementById('recipeList');
+      list.innerHTML = '';
+      RECIPES.forEach(r => {
+        const div = document.createElement('div');
+        div.className = 'recipe-item';
+        div.innerHTML = `
+          <strong style="color:var(--caramel);font-size:13px;">${r.name} · $${r.price}</strong>
+          <div style="color:var(--mint);margin:2px 0;">搭配：${r.pairHint}（约 ${r.cookSec}s）</div>
+          <div style="color:var(--muted);">${r.guide}</div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    function renderUpgradeModal() {
+      document.getElementById('upMoney').textContent = String(state.money);
+      const list = document.getElementById('upgradeList');
+      list.innerHTML = '';
+
+      const speedCost = 140 * state.upgrades.speedLv;
+      const items = [
+        {
+          title: `⚡ 急速烘烤机（当前 Lv.${state.upgrades.speedLv}）`,
+          desc: '缩短甜点加工制作耗时，高峰期出餐更快',
+          cost: speedCost,
+          canBuy: state.money >= speedCost,
+          onBuy: () => {
+            state.money -= speedCost;
+            state.upgrades.speedLv += 1;
+          }
+        },
+        {
+          title: `📦 自动补货系统（${state.upgrades.autoStock ? '已启用' : '未解锁'}）`,
+          desc: '取用原料低于库存线时自动补满原料，省去频繁补货',
+          cost: 220,
+          canBuy: !state.upgrades.autoStock && state.money >= 220,
+          onBuy: () => {
+            state.money -= 220;
+            state.upgrades.autoStock = true;
+            restockAll(true);
+          }
+        },
+        {
+          title: `🚀 自动交付前台（${state.upgrades.autoServe ? '已启用' : '未解锁'}）`,
+          desc: '甜点制作完成后，若前台有对应需求顾客将自动交付收款',
+          cost: 340,
+          canBuy: !state.upgrades.autoServe && state.money >= 340,
+          onBuy: () => {
+            state.money -= 340;
+            state.upgrades.autoServe = true;
+          }
+        }
+      ];
+
+      items.forEach(it => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(15,10,13,0.82);border:1px solid rgba(255,255,255,0.14);';
+        row.innerHTML = `<div><strong style="color:var(--caramel);">${it.title}</strong><div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${it.desc}</div></div>`;
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-mint';
+        btn.textContent = it.canBuy ? `升级 ($${it.cost})` : (it.title.includes('已启用') ? '已启用' : `$${it.cost}`);
+        btn.disabled = !it.canBuy;
+        btn.style.opacity = it.canBuy ? '1' : '0.5';
+        btn.addEventListener('click', () => {
+          it.onBuy();
+          syncHud();
+          renderStationDock();
+          renderUpgradeModal();
+          showToast('设施升级成功！');
+        });
+        row.appendChild(btn);
+        list.appendChild(row);
+      });
+    }
+
+    function openLevelModal(isResult = false, summaryText = '') {
+      document.getElementById('lvlModalTitle').textContent = isResult ? '营业结算与关卡选择' : '🗺️ 营业关卡选择';
+      document.getElementById('lvlModalSub').textContent = summaryText || '在限定时间内完成目标营业额即可通关，资金可用于升级设施。';
+      const list = document.getElementById('levelList');
+      list.innerHTML = '';
+
+      LEVELS.forEach((lv, idx) => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:12px;background:rgba(15,10,13,0.82);border:1px solid rgba(255,255,255,0.14);';
+        row.innerHTML = `<div><strong style="color:var(--caramel);">${lv.name}</strong><div style="font-size:11.5px;color:var(--muted);">目标营收 $${lv.goal} · 时限 ${lv.timeSec}s</div></div>`;
+        const goBtn = document.createElement('button');
+        goBtn.className = 'btn';
+        goBtn.textContent = '开始营业';
+        goBtn.addEventListener('click', () => {
+          startLevel(idx);
+          document.getElementById('levelModal').classList.add('hidden');
+        });
+        row.appendChild(goBtn);
+        list.appendChild(row);
+      });
+
+      document.getElementById('levelModal').classList.remove('hidden');
+    }
+
+    function startLevel(idx) {
+      state.lvlIdx = idx;
+      const lvl = LEVELS[idx];
+      state.money = Math.max(state.money, 180);
+      state.timeLeft = lvl.timeSec;
+      state.running = true;
+      state.heldIngs = [];
+      state.readyDish = null;
+      state.machine.busy = false;
+      state.machine.progress = 0;
+      state.machine.recipe = null;
+      refreshHeld3DMesh();
+
+      state.customers.forEach(c => {
+        if (c.bubbleEl) c.bubbleEl.remove();
+        scene.remove(c.mesh);
+      });
+      state.customers = [];
+      spawnCustomer();
+      spawnCustomer();
+      syncHud();
+      renderStationDock();
+    }
+
+    // 视角快捷切换
+    document.getElementById('btnCamLeft').addEventListener('click', () => { state.targetCamYaw = 0.28; });
+    document.getElementById('btnCamFront').addEventListener('click', () => { state.targetCamYaw = 0; });
+    document.getElementById('btnCamRight').addEventListener('click', () => { state.targetCamYaw = -0.28; });
+    document.getElementById('btnRestockAll').addEventListener('click', () => restockAll(false));
+
+    document.getElementById('btnTutorial').addEventListener('click', () => {
+      renderTutorialModal();
+      document.getElementById('tutorialModal').classList.remove('hidden');
+    });
+    document.getElementById('closeTutorial').addEventListener('click', () => {
+      document.getElementById('tutorialModal').classList.add('hidden');
+    });
+
+    document.getElementById('btnUpgrades').addEventListener('click', () => {
+      renderUpgradeModal();
+      document.getElementById('upgradeModal').classList.remove('hidden');
+    });
+    document.getElementById('closeUpgrades').addEventListener('click', () => {
+      document.getElementById('upgradeModal').classList.add('hidden');
+    });
+
+    document.getElementById('btnLevels').addEventListener('click', () => openLevelModal(false));
+    document.getElementById('closeLevels').addEventListener('click', () => {
+      document.getElementById('levelModal').classList.add('hidden');
+      if (state.timeLeft > 0 && state.money < LEVELS[state.lvlIdx].goal) state.running = true;
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 主循环：顾客进店行走、加工机计时、气泡投影与第一视角环顾
+    // =========================================================================
+    let spawnTimer = 0;
+    let lastTime = performance.now();
+
+    function loop() {
+      requestAnimationFrame(loop);
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      // 平滑第一视角左右转头
+      state.camYaw += (state.targetCamYaw - state.camYaw) * Math.min(1, dt * 8);
+      camera.position.set(Math.sin(state.camYaw) * 1.4, 2.15, 5.4);
+      camera.lookAt(Math.sin(state.camYaw) * 4.2, 1.35, -3.2);
+
+      if (state.running) {
+        state.timeLeft = Math.max(0, state.timeLeft - dt);
+        syncHud();
+
+        if (state.timeLeft <= 0) {
+          state.running = false;
+          openLevelModal(true, `⏰ 营业时间结束！本关赚得 $${state.money}（目标 $${LEVELS[state.lvlIdx].goal}）`);
+        }
+
+        // 顾客进店刷新
+        spawnTimer += dt;
+        if (spawnTimer >= LEVELS[state.lvlIdx].spawnInterval) {
+          spawnTimer = 0;
+          spawnCustomer();
+        }
+
+        // 加工机进度推进
+        if (state.machine.busy && state.machine.recipe) {
+          state.machine.progress += dt;
+          mDome.rotation.y += dt * 7;
+          if (state.machine.progress >= state.machine.duration) {
+            const doneRecipe = state.machine.recipe;
+            state.machine.busy = false;
+            state.machine.recipe = null;
+            state.machine.progress = 0;
+
+            // 若解锁“自动交付”且前台有对应顾客，直接送出
+            const matchCust = state.upgrades.autoServe
+              ? state.customers.find(c => !c.served && c.recipe.id === doneRecipe.id)
+              : null;
+            if (matchCust) {
+              completeCustomerOrder(matchCust, doneRecipe);
+            } else {
+              state.readyDish = { recipe: doneRecipe };
+              refreshHeld3DMesh();
+              showToast(`🍰 「${doneRecipe.name}」制作完成！`);
+            }
+          }
+          renderStationDock();
+        }
+
+        // 顾客走动与需求气泡屏幕投影
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        for (const c of state.customers) {
+          if (c.served) continue;
+          c.z += (c.targetZ - c.z) * Math.min(1, dt * 3.5);
+          c.mesh.position.set(c.x, 0, c.z);
+
+          if (c.bubbleEl) {
+            const proj = new THREE.Vector3(c.x, 2.75, c.z).project(camera);
+            if (proj.z < 1) {
+              c.bubbleEl.classList.remove('hidden');
+              c.bubbleEl.style.left = `${(proj.x * 0.5 + 0.5) * w}px`;
+              c.bubbleEl.style.top = `${(-proj.y * 0.5 + 0.5) * h}px`;
+            } else {
+              c.bubbleEl.classList.add('hidden');
+            }
+          }
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    startLevel(0);
+    loop();
+  })();
+  </script>
+</body>
+</html>
