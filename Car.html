@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>极速巡航 3D // 真 3D 建模·摇杆·碰撞·多人竞速</title>
+  <style>
+    :root {
+      --bg: #070c16;
+      --panel: rgba(13, 22, 40, 0.92);
+      --line: rgba(125, 211, 252, 0.25);
+      --gold: #fbbf24;
+      --cyan: #38bdf8;
+      --mint: #34d399;
+      --rose: #fb7185;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    .hidden { display: none !important; }
+
+    #sceneWrap {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    .top-bar {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(1020px, 96vw);
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 14px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      backdrop-filter: blur(8px);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .btn {
+      padding: 6px 12px;
+      border-radius: 9px;
+      border: none;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      color: #07111e;
+      background: linear-gradient(90deg, var(--gold), #f59e0b);
+    }
+
+    .btn-cyan { background: linear-gradient(90deg, var(--cyan), var(--mint)); color: #051622; }
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid var(--line);
+    }
+
+    #garagePanel {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      width: min(430px, 94vw);
+      max-height: calc(100vh - 80px);
+      overflow-y: auto;
+      z-index: 20;
+      background: var(--panel);
+      border: 1.5px solid var(--line);
+      border-radius: 18px;
+      padding: 16px;
+      backdrop-filter: blur(10px);
+    }
+
+    .sec-title {
+      font-size: 12px;
+      font-weight: 900;
+      color: var(--gold);
+      margin: 10px 0 6px;
+    }
+
+    .opt-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .opt-btn {
+      padding: 8px 6px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .opt-btn.active {
+      border-color: var(--gold);
+      background: rgba(251, 191, 36, 0.22);
+      color: var(--gold);
+    }
+
+    .tune-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: 10px;
+      background: rgba(7, 12, 22, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      margin-bottom: 6px;
+      font-size: 11.5px;
+    }
+
+    .race-hud {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 20;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      padding: 12px 14px;
+      min-width: 220px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #joystickZone {
+      position: fixed;
+      left: 24px;
+      bottom: 24px;
+      width: 136px;
+      height: 136px;
+      border-radius: 50%;
+      z-index: 24;
+      background: rgba(15, 23, 42, 0.65);
+      border: 2px solid rgba(56, 189, 248, 0.55);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+
+    #joystickKnob {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7);
+      border: 2px solid #fff;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+      transform: translate(0px, 0px);
+    }
+
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      background: rgba(5, 8, 16, 0.82);
+      backdrop-filter: blur(6px);
+    }
+
+    .modal-card {
+      width: min(440px, 95vw);
+      background: var(--panel);
+      border: 1.5px solid var(--gold);
+      border-radius: 18px;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .toast {
+      position: fixed;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      padding: 7px 18px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 900;
+      color: #07111e;
+      background: linear-gradient(90deg, var(--gold), var(--cyan));
+      pointer-events: none;
+    }
+
+    #fallbackNotice {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: var(--bg);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="sceneWrap"></div>
+  <div id="fallbackNotice" class="hidden">
+    <div style="max-width:440px;line-height:1.7;color:var(--muted);">
+      <h2 style="color:var(--gold);margin-bottom:8px;">3D 引擎脚本未能加载</h2>
+      <p style="font-size:13px;">当前网络或浏览器拦截了外部 Three.js 脚本（<code>unpkg.com</code> / <code>jsdelivr.net</code>）。请检查网络连接或允许外部脚本后刷新页面。</p>
+    </div>
+  </div>
+
+  <div class="top-bar">
+    <div class="hud-group">
+      <span class="chip" style="color:var(--gold);">💰 金币 <span id="goldVal">280</span></span>
+      <span class="chip" style="color:var(--cyan);" id="mapBadge">地图：海岸长线</span>
+      <span class="chip" style="color:var(--mint);" id="diffBadge">难度：竞速</span>
+    </div>
+    <div class="hud-group">
+      <span class="chip hidden" id="rankChip" style="color:var(--gold);">名次 1 / 4</span>
+      <span class="chip hidden" id="lapChip" style="color:var(--mint);">圈数 1 / 2</span>
+      <span class="chip hidden" id="timeChip" style="color:var(--cyan);">剩 95.0s</span>
+      <button class="btn btn-ghost hidden" id="btnQuitRace">返回展台</button>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden">已更新</div>
+
+  <!-- 主界面展台面板 -->
+  <div id="garagePanel">
+    <div style="font-size:11px;color:var(--cyan);font-weight:900;letter-spacing:1.5px;">APEX DRIFT 3D // TRUE 3D</div>
+    <h1 style="font-size:22px;color:var(--gold);margin:2px 0 4px;">极速巡航 3D</h1>
+    <p style="font-size:11.5px;color:var(--muted);line-height:1.45;">
+      真 3D 宽车道多弯长赛道；分件 3D 赛车支持性能升级；摇杆操控 + 护栏碰撞反弹 + 急弯减速。
+    </p>
+
+    <div class="sec-title">1. 选择 3D 大地图</div>
+    <div class="opt-row" id="mapOptions">
+      <button class="opt-btn active" data-map="0">🌅 海岸长线</button>
+      <button class="opt-btn" data-map="1">❄️ 雪原折返</button>
+      <button class="opt-btn" data-map="2">🌌 霓虹多弯</button>
+    </div>
+
+    <div class="sec-title">2. 选择竞速难度</div>
+    <div class="opt-row" id="diffOptions">
+      <button class="opt-btn" data-diff="0">🟢 休闲</button>
+      <button class="opt-btn active" data-diff="1">🟡 竞速</button>
+      <button class="opt-btn" data-diff="2">🔴 极限</button>
+    </div>
+
+    <div class="sec-title">3. 性能升级（消耗金币）</div>
+    <div id="tuneList"></div>
+
+    <button class="btn" id="btnStartRace" style="width:100%;padding:11px;font-size:14px;margin-top:6px;">
+      🏁 开始 3D 多人竞速
+    </button>
+  </div>
+
+  <!-- 虚拟摇杆 -->
+  <div id="joystickZone" class="hidden">
+    <div id="joystickKnob"></div>
+  </div>
+
+  <!-- 右下角仪表 -->
+  <div class="race-hud hidden" id="raceHud">
+    <div style="font-size:11px;color:var(--muted);">当前时速</div>
+    <div style="font-size:26px;font-weight:900;color:var(--cyan);" id="speedNum">0 <span style="font-size:12px;">KM/H</span></div>
+    <div style="font-size:11.5px;color:var(--gold);margin-top:3px;" id="cornerWarn">大直道全速冲刺</div>
+    <div style="font-size:11px;color:var(--muted);margin-top:3px;" id="cpInfo">检查点：1 / 8</div>
+  </div>
+
+  <!-- 赛后结算弹窗 -->
+  <div class="modal-bg hidden" id="resultModal">
+    <div class="modal-card">
+      <h2 style="font-size:24px;color:var(--gold);margin-bottom:8px;" id="resTitle">完赛结算！</h2>
+      <p style="font-size:13px;color:var(--muted);line-height:1.65;margin-bottom:16px;" id="resDesc"></p>
+      <div style="display:flex;gap:10px;justify-content:center;">
+        <button class="btn btn-ghost" id="btnBackGarage">回展台升级</button>
+        <button class="btn btn-cyan" id="btnRaceAgain">再跑一次</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script>
+  window.addEventListener('DOMContentLoaded', () => {
+    if (!window.THREE) {
+      document.getElementById('fallbackNotice').classList.remove('hidden');
+      return;
+    }
+
+    const MAPS = [
+      { id: 0, name: '海岸长线', sky: 0x1a2c47, ground: 0x295740, road: 0x334155, kerbA: 0xf43f5e, kerbB: 0xf8fafc, lightCol: 0xffb870, laps: 2, timeLimit: 95 },
+      { id: 1, name: '雪原折返', sky: 0x16244c, ground: 0xcbd5e1, road: 0x475569, kerbA: 0x38bdf8, kerbB: 0xffffff, lightCol: 0xe0f2fe, laps: 2, timeLimit: 95 },
+      { id: 2, name: '霓虹多弯', sky: 0x140826, ground: 0x26143b, road: 0x1e293b, kerbA: 0xe879f9, kerbB: 0x22d3ee, lightCol: 0xf0abfc, laps: 2, timeLimit: 105 }
+    ];
+
+    const DIFFS = [
+      { id: 0, name: '休闲', speedMult: 0.95, aiMult: 0.78, rewardMult: 0.9, timerBonus: 15 },
+      { id: 1, name: '竞速', speedMult: 1.04, aiMult: 0.92, rewardMult: 1.0, timerBonus: 0 },
+      { id: 2, name: '极限', speedMult: 1.14, aiMult: 1.05, rewardMult: 1.35, timerBonus: -6 }
+    ];
+
+    // 宽车道多弯长赛道（总宽 20 米，非圆圈大绕行）
+    const WAYPOINTS = [
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, 0, -110),
+      new THREE.Vector3(45, 0, -185),
+      new THREE.Vector3(125, 0, -168),
+      new THREE.Vector3(150, 0, -90),
+      new THREE.Vector3(82, 0, -48),
+      new THREE.Vector3(165, 0, 28),
+      new THREE.Vector3(105, 0, 105),
+      new THREE.Vector3(28, 0, 78)
+    ];
+    const trackCurve = new THREE.CatmullRomCurve3(WAYPOINTS, true, 'catmullrom', 0.45);
+    const ROAD_HALF_W = 10.0;
+
+    const player = {
+      gold: 280,
+      mapIdx: 0,
+      diffIdx: 1,
+      upgrades: { engineLv: 1, turboLv: 1, gripLv: 1 }
+    };
+
+    const race = {
+      active: false,
+      lap: 1,
+      cpIdx: 1,
+      elapsed: 0,
+      limit: 95,
+      x: 0,
+      z: 0,
+      heading: 0,
+      speed: 0,
+      radius: 1.9,
+      wheelMeshes: [],
+      aiCars: []
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 1300);
+    }
+
+    // =========================================================================
+    // 3D 场景、宽阔大地图、护栏/障碍碰撞体与精细分件 3D 赛车
+    // =========================================================================
+    const wrap = document.getElementById('sceneWrap');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(MAPS[0].sky);
+
+    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.3, 420);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    wrap.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x1e293b, 1.35));
+    const sunLight = new THREE.DirectionalLight(MAPS[0].lightCol, 1.8);
+    sunLight.position.set(45, 65, 35);
+    scene.add(sunLight);
+
+    const mapGroup = new THREE.Group();
+    const propsGroup = new THREE.Group();
+    scene.add(mapGroup, propsGroup);
+
+    const SAMPLES = 150;
+    const trackSamples = [];
+    for (let i = 0; i < SAMPLES; i++) {
+      const t0 = i / SAMPLES;
+      const t1 = (i + 1) / SAMPLES;
+      const tPrev = (i - 1 + SAMPLES) / SAMPLES;
+      const p0 = trackCurve.getPointAt(t0);
+      const p1 = trackCurve.getPointAt(t1);
+      const pPrev = trackCurve.getPointAt(tPrev);
+
+      const vA = new THREE.Vector2(p0.x - pPrev.x, p0.z - pPrev.z).normalize();
+      const vB = new THREE.Vector2(p1.x - p0.x, p1.z - p0.z).normalize();
+      const angle = Math.acos(Math.max(-1, Math.min(1, vA.dot(vB))));
+      const curvature = angle / Math.max(0.25, p0.distanceTo(p1));
+      const yaw = Math.atan2(p1.x - p0.x, p1.z - p0.z);
+
+      trackSamples.push({ t: t0, x: p0.x, z: p0.z, yaw, curvature });
+    }
+
+    function queryNearestTrack(x, z) {
+      let best = trackSamples[0];
+      let bestD2 = Infinity;
+      for (let i = 0; i < trackSamples.length; i++) {
+        const s = trackSamples[i];
+        const d2 = (x - s.x) * (x - s.x) + (z - s.z) * (z - s.z);
+        if (d2 < bestD2) {
+          bestD2 = d2;
+          best = s;
+        }
+      }
+      return { dist: Math.sqrt(bestD2), sample: best };
+    }
+
+    let obstacles = [];
+
+    function rebuildMapEnvironment(mapCfg) {
+      scene.background = new THREE.Color(mapCfg.sky);
+      sunLight.color.setHex(mapCfg.lightCol);
+
+      mapGroup.clear();
+      propsGroup.clear();
+      obstacles = [];
+
+      const groundMat = new THREE.MeshStandardMaterial({ color: mapCfg.ground, roughness: 0.9 });
+      const ground = new THREE.Mesh(new THREE.BoxGeometry(420, 2, 420), groundMat);
+      ground.position.set(75, -1.05, -45);
+      mapGroup.add(ground);
+
+      // 远山群峰
+      for (let i = 0; i < 18; i++) {
+        const ang = (i / 18) * Math.PI * 2;
+        const dist = 165 + (i % 3) * 22;
+        const h = 24 + (i % 4) * 10;
+        const peak = new THREE.Mesh(new THREE.ConeGeometry(28 + (i % 3) * 8, h, 7), groundMat);
+        peak.position.set(75 + Math.cos(ang) * dist, h * 0.5 - 0.5, -45 + Math.sin(ang) * dist);
+        mapGroup.add(peak);
+      }
+
+      const roadMat = new THREE.MeshStandardMaterial({ color: mapCfg.road, roughness: 0.65 });
+      const kerbMatA = new THREE.MeshStandardMaterial({ color: mapCfg.kerbA, roughness: 0.45 });
+      const kerbMatB = new THREE.MeshStandardMaterial({ color: mapCfg.kerbB, roughness: 0.45 });
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.85 });
+      const crownMat = new THREE.MeshStandardMaterial({ color: mapCfg.id === 1 ? 0xe2e8f0 : 0x15803d, roughness: 0.75 });
+
+      for (let i = 0; i < SAMPLES; i++) {
+        const s0 = trackSamples[i];
+        const s1 = trackSamples[(i + 1) % SAMPLES];
+        const segLen = Math.hypot(s1.x - s0.x, s1.z - s0.z) * 1.1;
+
+        const roadSeg = new THREE.Mesh(new THREE.BoxGeometry(ROAD_HALF_W * 2, 0.16, segLen), roadMat);
+        roadSeg.position.set((s0.x + s1.x) * 0.5, 0.04, (s0.z + s1.z) * 0.5);
+        roadSeg.rotation.y = s0.yaw;
+        mapGroup.add(roadSeg);
+
+        const kMat = i % 2 === 0 ? kerbMatA : kerbMatB;
+        [-1, 1].forEach(dir => {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.9, segLen * 0.9), kMat);
+          const ox = Math.cos(s0.yaw) * (ROAD_HALF_W + 0.25) * dir;
+          const oz = -Math.sin(s0.yaw) * (ROAD_HALF_W + 0.25) * dir;
+          rail.position.set(roadSeg.position.x + ox, 0.45, roadSeg.position.z + oz);
+          rail.rotation.y = s0.yaw;
+          mapGroup.add(rail);
+        });
+
+        // 路边树木与障碍柱（含碰撞体积）
+        if (i % 12 === 0) {
+          const side = i % 24 === 0 ? 1 : -1;
+          const ox = s0.x + Math.cos(s0.yaw) * (ROAD_HALF_W + 4.0) * side;
+          const oz = s0.z - Math.sin(s0.yaw) * (ROAD_HALF_W + 4.0) * side;
+
+          const tree = new THREE.Group();
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.62, 3.0, 10), trunkMat);
+          trunk.position.y = 1.5;
+          const crown = new THREE.Mesh(new THREE.ConeGeometry(2.8, 5.6, 12), crownMat);
+          crown.position.y = 5.0;
+          tree.add(trunk, crown);
+          tree.position.set(ox, 0, oz);
+          propsGroup.add(tree);
+          obstacles.push({ x: ox, z: oz, r: 2.2 });
+        }
+      }
+
+      // 8 个检查点龙门架
+      for (let c = 0; c < 8; c++) {
+        const pt = trackCurve.getPointAt(c / 8);
+        const nxt = trackCurve.getPointAt((c / 8 + 0.01) % 1);
+        const yaw = Math.atan2(nxt.x - pt.x, nxt.z - pt.z);
+        const arch = new THREE.Group();
+        const mat = new THREE.MeshStandardMaterial({ color: c === 0 ? 0xfbbf24 : 0x38bdf8, roughness: 0.3 });
+        [-ROAD_HALF_W - 0.3, ROAD_HALF_W + 0.3].forEach(px => {
+          const pil = new THREE.Mesh(new THREE.BoxGeometry(0.65, 4.6, 0.65), mat);
+          pil.position.set(px, 2.3, 0);
+          arch.add(pil);
+          obstacles.push({ x: pt.x + Math.cos(yaw) * px, z: pt.z - Math.sin(yaw) * px, r: 1.0 });
+        });
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(ROAD_HALF_W * 2 + 1.2, 0.45, 0.65), mat);
+        bar.position.set(0, 4.6, 0);
+        arch.add(bar);
+        arch.position.set(pt.x, 0, pt.z);
+        arch.rotation.y = yaw;
+        propsGroup.add(arch);
+      }
+    }
+
+    // 精致分件 3D 赛车建模：流线圆角拉伸车身 + 座舱 + 前唇 + 后定风尾翼 + 车灯 + 4独立车轮
+    function buildDetailedCarMesh(primaryColor = 0xef4444, isPlayer = true) {
+      const root = new THREE.Group();
+
+      const shape = new THREE.Shape();
+      shape.moveTo(-1.05, -2.1);
+      shape.lineTo(1.05, -2.1);
+      shape.lineTo(1.16, 0.35);
+      shape.quadraticCurveTo(1.12, 1.85, 0, 2.35);
+      shape.quadraticCurveTo(-1.12, 1.85, -1.16, 0.35);
+      shape.closePath();
+
+      const chassisMat = new THREE.MeshStandardMaterial({ color: primaryColor, metalness: 0.55, roughness: 0.24 });
+      const chassis = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(shape, {
+          depth: 0.46,
+          bevelEnabled: true,
+          bevelThickness: 0.14,
+          bevelSize: 0.12,
+          bevelSegments: 4
+        }),
+        chassisMat
+      );
+      chassis.rotation.x = -Math.PI / 2;
+      chassis.position.y = 0.44;
+      root.add(chassis);
+
+      const cabin = new THREE.Mesh(
+        new THREE.SphereGeometry(0.82, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.55),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.75, roughness: 0.15 })
+      );
+      cabin.scale.set(0.95, 0.72, 1.45);
+      cabin.position.set(0, 0.9, -0.15);
+      root.add(cabin);
+
+      const darkTrim = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.45, roughness: 0.35 });
+      [-0.66, 0.66].forEach(wx => {
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.55, 0.35), darkTrim);
+        strut.position.set(wx, 1.1, -1.82);
+        root.add(strut);
+      });
+
+      const rearWing = new THREE.Mesh(
+        new THREE.BoxGeometry(2.36, 0.12, 0.5),
+        new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.5, roughness: 0.25 })
+      );
+      rearWing.position.set(0, 1.38, -1.88);
+      rearWing.rotation.x = 0.15;
+      root.add(rearWing);
+
+      const frontSplitter = new THREE.Mesh(new THREE.BoxGeometry(2.22, 0.14, 0.45), darkTrim);
+      frontSplitter.position.set(0, 0.38, 2.08);
+      root.add(frontSplitter);
+
+      [-0.7, 0.7].forEach(lx => {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.12), new THREE.MeshBasicMaterial({ color: 0xfffbeb }));
+        hl.position.set(lx, 0.68, 2.25);
+        root.add(hl);
+
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.1), new THREE.MeshBasicMaterial({ color: 0xff2a55 }));
+        tl.position.set(lx, 0.74, -2.22);
+        root.add(tl);
+      });
+
+      const wheels = [];
+      const wheelCoords = [
+        [-1.18, 0.46, 1.34],
+        [1.18, 0.46, 1.34],
+        [-1.22, 0.5, -1.34],
+        [1.22, 0.5, -1.34]
+      ];
+      wheelCoords.forEach(([wx, wy, wz], idx) => {
+        const wg = new THREE.Group();
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.38, 22), new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.82 }));
+        tire.rotation.z = Math.PI / 2;
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.4, 14), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.75, roughness: 0.2 }));
+        rim.rotation.z = Math.PI / 2;
+        wg.add(tire, rim);
+        wg.position.set(wx, wy, wz);
+        root.add(wg);
+        if (isPlayer) wheels.push({ group: wg, isFront: idx < 2 });
+      });
+
+      return { root, chassis, rearWing, wheels };
+    }
+
+    const carParts = buildDetailedCarMesh(0xef4444, true);
+    race.wheelMeshes = carParts.wheels;
+    scene.add(carParts.root);
+
+    function applyCarTuningVisual() {
+      const lvSum = player.upgrades.engineLv + player.upgrades.turboLv + player.upgrades.gripLv;
+      const palette = [0xef4444, 0xf97316, 0x38bdf8, 0x10b981, 0xa855f7];
+      carParts.chassis.material.color.setHex(palette[(lvSum - 3) % palette.length]);
+      const wingScale = 1 + Math.min(0.28, (player.upgrades.turboLv - 1) * 0.06);
+      carParts.rearWing.scale.set(wingScale, 1, 1);
+    }
+
+    function setupAiRacers(aiMult) {
+      race.aiCars.forEach(a => scene.remove(a.mesh));
+      race.aiCars = [];
+      const aiColors = [0x38bdf8, 0x10b981, 0xa855f7];
+      for (let i = 0; i < 3; i++) {
+        const parts = buildDetailedCarMesh(aiColors[i], false);
+        const startT = (0.985 - i * 0.012 + 1) % 1;
+        const pt = trackCurve.getPointAt(startT);
+        const latOffset = (i - 1) * 3.4;
+        parts.root.position.set(pt.x + latOffset, 0, pt.z);
+        scene.add(parts.root);
+        race.aiCars.push({
+          t: startT,
+          x: pt.x + latOffset,
+          z: pt.z,
+          latOffset,
+          speed: (32 + i * 1.6) * aiMult,
+          baseSpeed: (32 + i * 1.6) * aiMult,
+          lap: 1,
+          radius: 1.9,
+          mesh: parts.root
+        });
+      }
+    }
+
+    // =========================================================================
+    // 摇杆操控 + 键盘辅助
+    // =========================================================================
+    const joy = { active: false, pointerId: null, x: 0, y: 0 };
+    const joyZone = document.getElementById('joystickZone');
+    const joyKnob = document.getElementById('joystickKnob');
+    const JOY_MAX = 42;
+
+    function updateKnob(cx, cy) {
+      const rect = joyZone.getBoundingClientRect();
+      const ox = rect.left + rect.width * 0.5;
+      const oy = rect.top + rect.height * 0.5;
+      let dx = cx - ox;
+      let dy = cy - oy;
+      const d = Math.hypot(dx, dy);
+      if (d > JOY_MAX) {
+        dx = (dx / d) * JOY_MAX;
+        dy = (dy / d) * JOY_MAX;
+      }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      joy.x = dx / JOY_MAX;
+      joy.y = -dy / JOY_MAX;
+    }
+
+    function resetKnob() {
+      joy.active = false;
+      joy.pointerId = null;
+      joy.x = 0;
+      joy.y = 0;
+      joyKnob.style.transform = 'translate(0px, 0px)';
+    }
+
+    joyZone.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      joy.active = true;
+      joy.pointerId = e.pointerId;
+      joyZone.setPointerCapture(e.pointerId);
+      updateKnob(e.clientX, e.clientY);
+    });
+    joyZone.addEventListener('pointermove', (e) => {
+      if (!joy.active || e.pointerId !== joy.pointerId) return;
+      updateKnob(e.clientX, e.clientY);
+    });
+    joyZone.addEventListener('pointerup', (e) => {
+      if (e.pointerId === joy.pointerId) resetKnob();
+    });
+    joyZone.addEventListener('pointercancel', (e) => {
+      if (e.pointerId === joy.pointerId) resetKnob();
+    });
+
+    const keys = { up: false, down: false, left: false, right: false };
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') keys.up = true;
+      if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') keys.down = true;
+      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') keys.left = true;
+      if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') keys.right = true;
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') keys.up = false;
+      if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') keys.down = false;
+      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') keys.left = false;
+      if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') keys.right = false;
+    });
+
+    // =========================================================================
+    // 主界面选图、选难度、性能升级与结算
+    // =========================================================================
+    function syncTopAndGarage() {
+      const mCfg = MAPS[player.mapIdx];
+      const dCfg = DIFFS[player.diffIdx];
+      document.getElementById('goldVal').textContent = String(player.gold);
+      document.getElementById('mapBadge').textContent = `地图：${mCfg.name}`;
+      document.getElementById('diffBadge').textContent = `难度：${dCfg.name}`;
+
+      document.querySelectorAll('#mapOptions .opt-btn').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.map) === player.mapIdx);
+      });
+      document.querySelectorAll('#diffOptions .opt-btn').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.diff) === player.diffIdx);
+      });
+
+      const listEl = document.getElementById('tuneList');
+      listEl.innerHTML = '';
+      const defs = [
+        { key: 'engineLv', label: `🏎️ 引擎极速 (Lv.${player.upgrades.engineLv})`, baseCost: 120 },
+        { key: 'turboLv', label: `🔥 涡轮加速 (Lv.${player.upgrades.turboLv})`, baseCost: 110 },
+        { key: 'gripLv', label: `🛞 抓地转向 (Lv.${player.upgrades.gripLv})`, baseCost: 100 }
+      ];
+
+      defs.forEach(item => {
+        const lv = player.upgrades[item.key];
+        const cost = item.baseCost * lv;
+        const row = document.createElement('div');
+        row.className = 'tune-row';
+        row.innerHTML = `<span>${item.label}</span>`;
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-cyan';
+        btn.style.padding = '4px 9px';
+        btn.style.fontSize = '11px';
+        btn.textContent = `升级 ($${cost})`;
+        btn.disabled = player.gold < cost;
+        btn.style.opacity = player.gold < cost ? '0.45' : '1';
+        btn.addEventListener('click', () => {
+          if (player.gold < cost) return;
+          player.gold -= cost;
+          player.upgrades[item.key] += 1;
+          applyCarTuningVisual();
+          syncTopAndGarage();
+          showToast('性能升级完成！');
+        });
+        row.appendChild(btn);
+        listEl.appendChild(row);
+      });
+    }
+
+    document.querySelectorAll('#mapOptions .opt-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        player.mapIdx = Number(btn.dataset.map);
+        rebuildMapEnvironment(MAPS[player.mapIdx]);
+        syncTopAndGarage();
+        showToast(`切换地图：${MAPS[player.mapIdx].name}`);
+      });
+    });
+
+    document.querySelectorAll('#diffOptions .opt-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        player.diffIdx = Number(btn.dataset.diff);
+        syncTopAndGarage();
+        showToast(`切换难度：${DIFFS[player.diffIdx].name}`);
+      });
+    });
+
+    function startRace() {
+      const mCfg = MAPS[player.mapIdx];
+      const dCfg = DIFFS[player.diffIdx];
+      rebuildMapEnvironment(mCfg);
+      applyCarTuningVisual();
+      setupAiRacers(dCfg.aiMult);
+
+      const startPt = trackCurve.getPointAt(0);
+      const nextPt = trackCurve.getPointAt(0.01);
+      race.active = true;
+      race.lap = 1;
+      race.cpIdx = 1;
+      race.elapsed = 0;
+      race.limit = Math.max(45, mCfg.timeLimit + dCfg.timerBonus);
+      race.speed = 0;
+      race.x = startPt.x;
+      race.z = startPt.z;
+      race.heading = Math.atan2(nextPt.x - startPt.x, nextPt.z - startPt.z);
+
+      carParts.root.position.set(race.x, 0, race.z);
+      carParts.root.rotation.y = race.heading;
+      resetKnob();
+
+      document.getElementById('garagePanel').classList.add('hidden');
+      document.getElementById('raceHud').classList.remove('hidden');
+      document.getElementById('joystickZone').classList.remove('hidden');
+      document.getElementById('btnQuitRace').classList.remove('hidden');
+      document.getElementById('rankChip').classList.remove('hidden');
+      document.getElementById('lapChip').classList.remove('hidden');
+      document.getElementById('timeChip').classList.remove('hidden');
+      document.getElementById('resultModal').classList.add('hidden');
+      showToast(`${mCfg.name} · ${dCfg.name} 3D 竞速开始！`);
+    }
+
+    function returnToGarage() {
+      race.active = false;
+      race.aiCars.forEach(a => scene.remove(a.mesh));
+      race.aiCars = [];
+      document.getElementById('resultModal').classList.add('hidden');
+      document.getElementById('raceHud').classList.add('hidden');
+      document.getElementById('joystickZone').classList.add('hidden');
+      document.getElementById('btnQuitRace').classList.add('hidden');
+      document.getElementById('rankChip').classList.add('hidden');
+      document.getElementById('lapChip').classList.add('hidden');
+      document.getElementById('timeChip').classList.add('hidden');
+      document.getElementById('garagePanel').classList.remove('hidden');
+      syncTopAndGarage();
+    }
+
+    function finishRace(won, rank = 1) {
+      if (!race.active) return;
+      race.active = false;
+      const dCfg = DIFFS[player.diffIdx];
+      const baseCoin = won ? (rank === 1 ? 200 : rank === 2 ? 150 : rank === 3 ? 110 : 75) : 60;
+      const earned = Math.round(baseCoin * dCfg.rewardMult);
+      player.gold += earned;
+      syncTopAndGarage();
+
+      document.getElementById('resTitle').textContent = won ? `🏆 第 ${rank} 名完赛！` : '⏱️ 赛时已到';
+      document.getElementById('resDesc').innerHTML =
+        `用时：<strong>${race.elapsed.toFixed(1)}s</strong>（限 ${race.limit}s）<br>` +
+        `获得金币：<strong>+${earned}</strong>（当前总计 ${player.gold} 金币）`;
+      document.getElementById('resultModal').classList.remove('hidden');
+    }
+
+    document.getElementById('btnStartRace').addEventListener('click', startRace);
+    document.getElementById('btnQuitRace').addEventListener('click', returnToGarage);
+    document.getElementById('btnBackGarage').addEventListener('click', returnToGarage);
+    document.getElementById('btnRaceAgain').addEventListener('click', startRace);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    rebuildMapEnvironment(MAPS[0]);
+    applyCarTuningVisual();
+    syncTopAndGarage();
+
+    let lastTime = performance.now();
+    function loop() {
+      requestAnimationFrame(loop);
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (!race.active) {
+        // 展台视角展示 3D 赛车与大地图起点
+        const startPt = trackCurve.getPointAt(0);
+        carParts.root.position.set(startPt.x, 0, startPt.z);
+        carParts.root.rotation.y += dt * 0.65;
+        race.wheelMeshes.forEach(w => { w.group.rotation.x += dt * 1.5; });
+        camera.position.set(startPt.x + 4.5, 2.7, startPt.z + 6.2);
+        camera.lookAt(startPt.x + 0.8, 0.85, startPt.z);
+      } else {
+        const mCfg = MAPS[player.mapIdx];
+        const dCfg = DIFFS[player.diffIdx];
+        race.elapsed += dt;
+        const remain = Math.max(0, race.limit - race.elapsed);
+
+        const steerInput = Math.max(-1, Math.min(1, -joy.x + (keys.left ? 1 : 0) - (keys.right ? 1 : 0)));
+        const throttleInput = Math.max(-1, Math.min(1, joy.y + (keys.up ? 1 : 0) - (keys.down ? 1 : 0)));
+
+        const nearest = queryNearestTrack(race.x, race.z);
+        const curveFactor = Math.min(1, nearest.sample.curvature * 15);
+        const safeSpeed = (44 - curveFactor * 22) * dCfg.speedMult;
+
+        if (curveFactor > 0.25 && race.speed > safeSpeed) {
+          race.speed *= Math.max(0.5, 1 - (race.speed - safeSpeed) * 0.035 * curveFactor);
+          document.getElementById('cornerWarn').textContent = `⚠️ 急弯减速中（建议 ≤ ${Math.round(safeSpeed * 4.2)} KM/H）`;
+        } else if (curveFactor > 0.14) {
+          document.getElementById('cornerWarn').textContent = '↪ 弯道区：注意控速走线';
+        } else {
+          document.getElementById('cornerWarn').textContent = '▶ 长直道全速冲刺';
+        }
+
+        const maxSpeed = (50 + (player.upgrades.engineLv - 1) * 5.2) * dCfg.speedMult;
+        const accel = 32 + (player.upgrades.turboLv - 1) * 5.5;
+        const turnRate = 2.2 + (player.upgrades.gripLv - 1) * 0.22;
+
+        if (throttleInput > 0.05) race.speed = Math.min(maxSpeed, race.speed + accel * throttleInput * dt);
+        else if (throttleInput < -0.05) race.speed = Math.max(-14, race.speed + accel * 1.3 * throttleInput * dt);
+        else race.speed *= Math.pow(0.3, dt);
+
+        if (Math.abs(race.speed) > 0.4) {
+          const rev = race.speed >= 0 ? 1 : -1;
+          race.heading += steerInput * turnRate * rev * dt;
+        }
+
+        race.x += Math.sin(race.heading) * race.speed * dt;
+        race.z += Math.cos(race.heading) * race.speed * dt;
+
+        // 护栏碰撞体积
+        const afterTrack = queryNearestTrack(race.x, race.z);
+        const limitDist = ROAD_HALF_W - race.radius * 0.5;
+        if (afterTrack.dist > limitDist) {
+          const nx = (race.x - afterTrack.sample.x) / (afterTrack.dist || 1);
+          const nz = (race.z - afterTrack.sample.z) / (afterTrack.dist || 1);
+          race.x = afterTrack.sample.x + nx * limitDist;
+          race.z = afterTrack.sample.z + nz * limitDist;
+          race.speed *= -0.42;
+          showToast('💥 碰撞赛道护栏！');
+        }
+
+        // 路侧障碍物碰撞体积
+        for (const ob of obstacles) {
+          const dx = race.x - ob.x;
+          const dz = race.z - ob.z;
+          const dist = Math.hypot(dx, dz);
+          const minD = race.radius + ob.r;
+          if (dist < minD && dist > 0.001) {
+            race.x = ob.x + (dx / dist) * minD;
+            race.z = ob.z + (dz / dist) * minD;
+            race.speed *= -0.45;
+            showToast('💥 撞上路边障碍物！');
+          }
+        }
+
+        // AI 对手更新与碰撞
+        const curveLen = Math.max(1, trackCurve.getLength());
+        for (const ai of race.aiCars) {
+          const curPt = trackCurve.getPointAt(ai.t);
+          const curS = queryNearestTrack(curPt.x, curPt.z);
+          const aiCF = Math.min(1, curS.sample.curvature * 15);
+          const targetSpd = ai.baseSpeed * (1 - aiCF * 0.36);
+          ai.speed += (targetSpd - ai.speed) * Math.min(1, dt * 4);
+
+          const prevT = ai.t;
+          ai.t = (ai.t + (ai.speed * dt) / curveLen) % 1;
+          if (ai.t < prevT) ai.lap += 1;
+
+          const pNow = trackCurve.getPointAt(ai.t);
+          const pAhead = trackCurve.getPointAt((ai.t + 0.012) % 1);
+          const yaw = Math.atan2(pAhead.x - pNow.x, pAhead.z - pNow.z);
+          ai.x = pNow.x + Math.cos(yaw) * ai.latOffset;
+          ai.z = pNow.z - Math.sin(yaw) * ai.latOffset;
+
+          const pdx = race.x - ai.x;
+          const pdz = race.z - ai.z;
+          const pDist = Math.hypot(pdx, pdz);
+          const pMin = race.radius + ai.radius;
+          if (pDist < pMin && pDist > 0.001) {
+            race.x += (pdx / pDist) * (pMin - pDist) * 0.65;
+            race.z += (pdz / pDist) * (pMin - pDist) * 0.65;
+            race.speed *= 0.72;
+          }
+
+          ai.mesh.position.set(ai.x, 0, ai.z);
+          ai.mesh.rotation.y = yaw;
+        }
+
+        carParts.root.position.set(race.x, 0, race.z);
+        carParts.root.rotation.y = race.heading;
+        carParts.chassis.rotation.z = steerInput * Math.min(1, Math.abs(race.speed) / 24) * 0.08;
+
+        race.wheelMeshes.forEach(w => {
+          w.group.rotation.x += race.speed * dt * 1.6;
+          if (w.isFront) w.group.rotation.y = steerInput * 0.35;
+        });
+
+        // 检查点与圈数
+        const cpPt = trackCurve.getPointAt((race.cpIdx % 8) / 8);
+        if (Math.hypot(race.x - cpPt.x, race.z - cpPt.z) < 15.0) {
+          if (race.cpIdx === 8) {
+            if (race.lap >= mCfg.laps) {
+              const myProg = race.lap + afterTrack.sample.t;
+              const rank = 1 + race.aiCars.filter(a => (a.lap + a.t) > myProg).length;
+              finishRace(true, rank);
+            } else {
+              race.lap += 1;
+              race.cpIdx = 1;
+              showToast(`第 ${race.lap} 圈开始！`);
+            }
+          } else {
+            race.cpIdx += 1;
+          }
+        }
+
+        if (remain <= 0 && race.active) finishRace(false, 4);
+
+        const myProg = race.lap + afterTrack.sample.t;
+        const rankNow = 1 + race.aiCars.filter(a => (a.lap + a.t) > myProg).length;
+
+        const camDist = 8.6;
+        const desiredX = race.x - Math.sin(race.heading) * camDist;
+        const desiredZ = race.z - Math.cos(race.heading) * camDist;
+        camera.position.lerp(new THREE.Vector3(desiredX, 4.3, desiredZ), Math.min(1, dt * 8));
+        camera.lookAt(race.x + Math.sin(race.heading) * 5.2, 1.25, race.z + Math.cos(race.heading) * 5.2);
+
+        document.getElementById('speedNum').innerHTML = `${Math.max(0, Math.round(Math.abs(race.speed) * 4.2))} <span style="font-size:12px;">KM/H</span>`;
+        document.getElementById('cpInfo').textContent = `检查点：${Math.min(8, race.cpIdx)} / 8`;
+        document.getElementById('rankChip').textContent = `名次 ${rankNow} / 4`;
+        document.getElementById('lapChip').textContent = `圈数 ${race.lap} / ${mCfg.laps}`;
+        document.getElementById('timeChip').textContent = `剩 ${remain.toFixed(1)}s`;
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    loop();
+  });
+  </script>
+</body>
+</html>
