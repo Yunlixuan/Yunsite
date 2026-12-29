@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>千禧工作站 // Millennium Desktop 2001</title>
+  <style>
+    :root {
+      --win-bg: #d4d0c8;
+      --win-light: #ffffff;
+      --win-shadow: #808080;
+      --win-dark: #404040;
+      --title-a: #0a246a;
+      --title-b: #3a6ea5;
+      --desk-bg: #3a6ea5;
+      --desk-grad: radial-gradient(circle at 25% 20%, #4e88c7, #264d7a 75%);
+      --font-ui: "Tahoma", "SimSun", "Microsoft YaHei", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      font-family: var(--font-ui);
+      font-size: 12px;
+      color: #111;
+      background: var(--desk-grad);
+    }
+
+    .hidden { display: none !important; }
+
+    /* 可选 CRT 扫描线 */
+    #crtOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 95;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(0, 0, 0, 0.14) 3px,
+        rgba(0, 0, 0, 0.14) 4px
+      );
+    }
+
+    /* 经典立体边框工具类 */
+    .bevel-out {
+      background: var(--win-bg);
+      border-top: 2px solid var(--win-light);
+      border-left: 2px solid var(--win-light);
+      border-right: 2px solid var(--win-dark);
+      border-bottom: 2px solid var(--win-dark);
+      box-shadow: inset -1px -1px 0 var(--win-shadow);
+    }
+
+    .bevel-in {
+      background: #fff;
+      border-top: 2px solid var(--win-shadow);
+      border-left: 2px solid var(--win-shadow);
+      border-right: 2px solid var(--win-light);
+      border-bottom: 2px solid var(--win-light);
+      box-shadow: inset 1px 1px 0 var(--win-dark);
+    }
+
+    .w-btn {
+      padding: 3px 10px;
+      font-family: var(--font-ui);
+      font-size: 12px;
+      color: #111;
+      background: var(--win-bg);
+      border-top: 2px solid var(--win-light);
+      border-left: 2px solid var(--win-light);
+      border-right: 2px solid var(--win-dark);
+      border-bottom: 2px solid var(--win-dark);
+      cursor: pointer;
+    }
+
+    .w-btn:active {
+      border-top: 2px solid var(--win-dark);
+      border-left: 2px solid var(--win-dark);
+      border-right: 2px solid var(--win-light);
+      border-bottom: 2px solid var(--win-light);
+      padding: 4px 9px 2px 11px;
+    }
+
+    /* 桌面图标区 */
+    #desktop {
+      position: fixed;
+      inset: 0 0 34px 0;
+      z-index: 2;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      flex-wrap: wrap;
+      align-content: flex-start;
+      gap: 14px;
+    }
+
+    .desk-icon {
+      width: 78px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 4px;
+      padding: 6px 4px;
+      cursor: pointer;
+      border: 1px dotted transparent;
+    }
+
+    .desk-icon.selected {
+      background: rgba(10, 36, 106, 0.45);
+      border-color: rgba(255, 255, 255, 0.75);
+    }
+
+    .desk-ico-emoji {
+      width: 38px;
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      filter: drop-shadow(1px 2px 0 rgba(0, 0, 0, 0.45));
+    }
+
+    .desk-ico-label {
+      color: #fff;
+      font-size: 11.5px;
+      line-height: 1.25;
+      text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.9);
+      word-break: break-all;
+    }
+
+    /* 窗口框架 */
+    .win-box {
+      position: fixed;
+      z-index: 10;
+      min-width: 280px;
+      min-height: 180px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 4px 4px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    .win-titlebar {
+      height: 24px;
+      padding: 2px 4px 2px 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(90deg, var(--title-a), var(--title-b));
+      color: #fff;
+      font-weight: bold;
+      cursor: grab;
+      flex-shrink: 0;
+    }
+
+    .win-titlebar.inactive {
+      background: linear-gradient(90deg, #7a7e88, #9da2ad);
+    }
+
+    .win-title-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .win-ctrls {
+      display: flex;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .win-ctrl-btn {
+      width: 18px;
+      height: 18px;
+      font-size: 11px;
+      font-weight: bold;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--win-bg);
+      color: #111;
+      border-top: 1.5px solid var(--win-light);
+      border-left: 1.5px solid var(--win-light);
+      border-right: 1.5px solid var(--win-dark);
+      border-bottom: 1.5px solid var(--win-dark);
+      cursor: pointer;
+    }
+
+    .win-body {
+      flex: 1;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow: auto;
+      background: var(--win-bg);
+    }
+
+    /* 开始菜单 */
+    #startMenu {
+      position: fixed;
+      left: 4px;
+      bottom: 34px;
+      width: 215px;
+      z-index: 60;
+      display: flex;
+      box-shadow: 3px 3px 12px rgba(0, 0, 0, 0.55);
+    }
+
+    .start-sidebar {
+      width: 26px;
+      background: linear-gradient(180deg, #0a246a, #3a6ea5);
+      color: #fff;
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 10px 0;
+      font-weight: bold;
+      letter-spacing: 3px;
+      font-size: 13px;
+    }
+
+    .start-items {
+      flex: 1;
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .start-item {
+      padding: 7px 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      color: #111;
+    }
+
+    .start-item:hover {
+      background: #0a246a;
+      color: #fff;
+    }
+
+    .start-sep {
+      height: 1px;
+      background: var(--win-shadow);
+      margin: 3px 2px;
+    }
+
+    /* 底部任务栏 */
+    #taskbar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 32px;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 6px;
+    }
+
+    #btnStart {
+      height: 24px;
+      padding: 0 10px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    #taskButtons {
+      flex: 1;
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+    }
+
+    .task-tab {
+      height: 24px;
+      padding: 0 10px;
+      font-size: 11.5px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      max-width: 150px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+
+    .task-tab.active {
+      background: #e8e4dc;
+      font-weight: bold;
+      border-top: 2px solid var(--win-dark);
+      border-left: 2px solid var(--win-dark);
+      border-right: 2px solid var(--win-light);
+      border-bottom: 2px solid var(--win-light);
+    }
+
+    .tray-box {
+      height: 24px;
+      padding: 0 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    /* 简易 QQ 样式 */
+    .qq-top {
+      background: linear-gradient(90deg, #1b6ec2, #4aa3df);
+      color: #fff;
+      padding: 7px 9px;
+      border-radius: 3px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .qq-chat-log {
+      flex: 1;
+      min-height: 130px;
+      padding: 7px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: #f8fafc;
+    }
+
+    .qq-msg {
+      max-width: 84%;
+      padding: 5px 8px;
+      border-radius: 4px;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
+    .qq-msg.peer {
+      align-self: flex-start;
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    .qq-msg.me {
+      align-self: flex-end;
+      background: #dbeafe;
+      color: #1e3a8a;
+    }
+
+    .qq-meta {
+      font-size: 10px;
+      color: #64748b;
+      margin-bottom: 2px;
+    }
+
+    /* 搜索引擎样式 */
+    .search-bar-row {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      padding: 6px;
+      background: #f1f5f9;
+      border-bottom: 1px solid #cbd5e1;
+    }
+
+    .search-results {
+      flex: 1;
+      padding: 8px;
+      overflow-y: auto;
+      background: #fff;
+    }
+
+    .res-item {
+      padding: 7px 4px;
+      border-bottom: 1px dashed #cbd5e1;
+    }
+
+    .res-title {
+      color: #0a246a;
+      font-weight: bold;
+      font-size: 12.5px;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    .res-url {
+      color: #15803d;
+      font-size: 10.5px;
+      margin: 2px 0;
+    }
+
+    /* 扫雷网格 */
+    .mine-grid {
+      display: grid;
+      grid-template-columns: repeat(9, 26px);
+      gap: 1px;
+      background: #808080;
+      padding: 2px;
+      align-self: center;
+    }
+
+    .mine-cell {
+      width: 26px;
+      height: 26px;
+      font-size: 12px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .mine-cell.open {
+      background: #c0c0c0;
+      border: 1px solid #808080;
+      cursor: default;
+    }
+
+    /* 经典蓝屏彩蛋 */
+    #bsod {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: #0000aa;
+      color: #ffffff;
+      font-family: "Courier New", "SimSun", monospace;
+      font-size: 14px;
+      line-height: 1.7;
+      padding: 40px 28px;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="crtOverlay"></div>
+
+  <!-- 桌面图标 -->
+  <div id="desktop">
+    <div class="desk-icon" data-app="qq">
+      <div class="desk-ico-emoji">🐧</div>
+      <div class="desk-ico-label">企鹅QQ 2001</div>
+    </div>
+    <div class="desk-icon" data-app="browser">
+      <div class="desk-ico-emoji">🌐</div>
+      <div class="desk-ico-label">搜星搜索</div>
+    </div>
+    <div class="desk-icon" data-app="notepad">
+      <div class="desk-ico-emoji">📝</div>
+      <div class="desk-ico-label">记事本</div>
+    </div>
+    <div class="desk-icon" data-app="paint">
+      <div class="desk-ico-emoji">🎨</div>
+      <div class="desk-ico-label">画图板</div>
+    </div>
+    <div class="desk-icon" data-app="mines">
+      <div class="desk-ico-emoji">💣</div>
+      <div class="desk-ico-label">扫雷</div>
+    </div>
+    <div class="desk-icon" data-app="settings">
+      <div class="desk-ico-emoji">⚙️</div>
+      <div class="desk-ico-label">控制面板</div>
+    </div>
+  </div>
+
+  <!-- 1. 简易 QQ 窗口 -->
+  <div class="win-box bevel-out hidden" id="win-qq" style="left:48px;top:36px;width:340px;height:410px;">
+    <div class="win-titlebar" data-win="qq">
+      <div class="win-title-left"><span>🐧</span><span>企鹅 QQ 2001 Build 1225</span></div>
+      <div class="win-ctrls">
+        <button class="win-ctrl-btn" data-act="min" data-win="qq">_</button>
+        <button class="win-ctrl-btn" data-act="close" data-win="qq">×</button>
+      </div>
+    </div>
+    <div class="win-body">
+      <div class="qq-top">
+        <div>
+          <strong style="font-size:13px;">网名：千禧游侠 (10086)</strong>
+          <div id="qqStatusText" style="font-size:11px;opacity:0.9;">● 在线 · 正在听周杰伦磁带</div>
+        </div>
+        <select id="qqStatusSel" class="w-btn" style="padding:2px 4px;font-size:11px;">
+          <option value="在线">在线</option>
+          <option value="忙碌">忙碌</option>
+          <option value="隐身">隐身</option>
+        </select>
+      </div>
+
+      <div style="display:flex;gap:5px;align-items:center;">
+        <span style="color:#555;">聊天对象：</span>
+        <select id="qqBuddySel" class="bevel-in" style="flex:1;padding:2px 4px;font-size:11.5px;">
+          <option value="阿杰">阿杰 (204891) - 刚配好显卡</option>
+          <option value="小琳">小琳 (559102) - 在线传闪存歌单</option>
+          <option value="老王">老王 (881204) - 网吧包夜归来</option>
+        </select>
+        <button class="w-btn" id="btnQqBuzz">抖一抖</button>
+      </div>
+
+      <div class="qq-chat-log bevel-in" id="qqLog"></div>
+
+      <div style="display:flex;gap:4px;">
+        <input type="text" id="qqInput" class="bevel-in" style="flex:1;padding:4px 6px;font-size:12px;" placeholder="输入消息按回车发送..." />
+        <button class="w-btn" id="btnQqSend">发送</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 搜索引擎窗口 -->
+  <div class="win-box bevel-out hidden" id="win-browser" style="left:190px;top:52px;width:500px;height:400px;">
+    <div class="win-titlebar" data-win="browser">
+      <div class="win-title-left"><span>🌐</span><span>搜星网 SearchStar - 千禧门户浏览器</span></div>
+      <div class="win-ctrls">
+        <button class="win-ctrl-btn" data-act="min" data-win="browser">_</button>
+        <button class="win-ctrl-btn" data-act="close" data-win="browser">×</button>
+      </div>
+    </div>
+    <div class="win-body" style="padding:4px;gap:0;">
+      <div class="search-bar-row">
+        <strong style="color:#0a246a;font-size:13px;">搜星</strong>
+        <input type="text" id="searchInput" class="bevel-in" style="flex:1;padding:3px 6px;font-size:12px;" value="" placeholder="搜：电脑、随身听、网页、游戏、太空..." />
+        <button class="w-btn" id="btnSearchGo">搜索</button>
+        <button class="w-btn" id="btnSearchAll">全部收录</button>
+      </div>
+      <div style="padding:4px 8px;background:#e2e8f0;font-size:11px;color:#334155;" id="searchCountTip">已收录 8 条千禧年经典网页简报</div>
+      <div class="search-results" id="searchResults"></div>
+    </div>
+  </div>
+
+  <!-- 3. 记事本窗口 -->
+  <div class="win-box bevel-out hidden" id="win-notepad" style="left:110px;top:80px;width:360px;height:290px;">
+    <div class="win-titlebar" data-win="notepad">
+      <div class="win-title-left"><span>📝</span><span>无标题 - 记事本</span></div>
+      <div class="win-ctrls">
+        <button class="win-ctrl-btn" data-act="min" data-win="notepad">_</button>
+        <button class="win-ctrl-btn" data-act="close" data-win="notepad">×</button>
+      </div>
+    </div>
+    <div class="win-body" style="padding:4px;gap:4px;">
+      <div style="display:flex;gap:5px;align-items:center;">
+        <button class="w-btn" id="btnNoteSave">暂存到本地</button>
+        <button class="w-btn" id="btnNoteClear">清空</button>
+        <span id="noteStatus" style="font-size:11px;color:#475569;">已就绪</span>
+      </div>
+      <textarea id="noteArea" class="bevel-in" style="flex:1;padding:6px;font-family:'Courier New',monospace;font-size:12px;resize:none;">2001年 拨号上网日记：
+今晚在搜星网查了怎么给个人主页加跑马灯和计数器，
+还在企鹅QQ上跟阿杰约好周末去逛电子城！</textarea>
+    </div>
+  </div>
+
+  <!-- 4. 画图板窗口 -->
+  <div class="win-box bevel-out hidden" id="win-paint" style="left:150px;top:68px;width:410px;height:345px;">
+    <div class="win-titlebar" data-win="paint">
+      <div class="win-title-left"><span>🎨</span><span>未命名 - 画图</span></div>
+      <div class="win-ctrls">
+        <button class="win-ctrl-btn" data-act="min" data-win="paint">_</button>
+        <button class="win-ctrl-btn" data-act="close" data-win="paint">×</button>
+      </div>
+    </div>
+    <div class="win-body" style="padding:4px;gap:5px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;">
+        <div style="display:flex;gap:3px;align-items:center;" id="paintSwatches">
+          <span style="color:#475569;">颜料：</span>
+        </div>
+        <div style="display:flex;gap:4px;">
+          <button class="w-btn" id="btnEraser">橡皮擦</button>
+          <button class="w-btn" id="btnPaintClear">清空画布</button>
+        </div>
+      </div>
+      <div class="bevel-in" style="flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+        <canvas id="paintCanvas" width="376" height="236" style="background:#fff;cursor:crosshair;"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. 扫雷窗口 -->
+  <div class="win-box bevel-out hidden" id="win-mines" style="left:240px;top:92px;width:280px;height:335px;">
+    <div class="win-titlebar" data-win="mines">
+      <div class="win-title-left"><span>💣</span><span>扫雷</span></div>
+      <div class="win-ctrls">
+        <button class="win-ctrl-btn" data-act="min" data-win="mines">_</button>
+        <button class="win-ctrl-btn" data-act="close" data-win="mines">×</button>
+      </div>
+    </div>
+    <div class="win-body" style="align-items:center;justify-content:space-between;">
+      <div class="bevel-in" style="width:100%;padding:5px 8px;display:flex;justify-content:space-between;align-items:center;background:#c0c0c0;">
+        <span id="mineFlags" style="font-weight:bold;color:#b91c1c;">🚩 10</span>
+        <button class="w-btn" id="btnMineReset" style="font-size:14px;padding:1px 8px;">🙂</button>
+        <span id="mineStatus" style="font-weight:bold;color:#1e293b;">进行中</span>
+      </div>
+      <div class="mine-grid" id="mineGrid"></div>
+      <div style="font-size:10.5px;color:#475569;">左键翻开 · 右键插旗 · 9×9 雷区</div>
+    </div>
+  </div>
+
+  <!-- 6. 控制面板 / 显示设置窗口 -->
+  <div class="win-box bevel-out hidden" id="win-settings" style="left:175px;top:84px;width:350px;height:285px;">
+    <div class="win-titlebar" data-win="settings">
+      <div class="win-title-left"><span>⚙️</span><span>控制面板 - 显示与系统设置</span></div>
+      <div class="win-ctrls">
+        <button class="win-ctrl-btn" data-act="min" data-win="settings">_</button>
+        <button class="win-ctrl-btn" data-act="close" data-win="settings">×</button>
+      </div>
+    </div>
+    <div class="win-body" style="gap:10px;padding:10px;">
+      <div>
+        <div style="font-weight:bold;margin-bottom:4px;">桌面壁纸风格：</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="w-btn" data-theme="blue">千禧蔚蓝</button>
+          <button class="w-btn" data-theme="teal">复古青绿</button>
+          <button class="w-btn" data-theme="plum">暮色紫灰</button>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span>CRT 显像管扫描线质感：</span>
+        <button class="w-btn" id="btnToggleCrt">已开启</button>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span>拨号音效提示：</span>
+        <button class="w-btn" id="btnToggleSound">已开启</button>
+      </div>
+
+      <div style="margin-top:auto;padding-top:8px;border-top:1px solid var(--win-shadow);display:flex;justify-content:space-between;align-items:center;">
+        <span style="color:#475569;font-size:11px;">系统彩蛋：</span>
+        <button class="w-btn" id="btnTriggerBsod">触发经典蓝屏</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 开始菜单 -->
+  <div id="startMenu" class="bevel-out hidden">
+    <div class="start-sidebar">MILLENNIUM 2001</div>
+    <div class="start-items">
+      <div class="start-item" data-app="qq"><span>🐧</span><span>企鹅 QQ 2001</span></div>
+      <div class="start-item" data-app="browser"><span>🌐</span><span>搜星搜索引擎</span></div>
+      <div class="start-item" data-app="notepad"><span>📝</span><span>记事本</span></div>
+      <div class="start-item" data-app="paint"><span>🎨</span><span>画图板</span></div>
+      <div class="start-item" data-app="mines"><span>💣</span><span>扫雷</span></div>
+      <div class="start-sep"></div>
+      <div class="start-item" data-app="settings"><span>⚙️</span><span>控制面板</span></div>
+    </div>
+  </div>
+
+  <!-- 底部任务栏 -->
+  <div id="taskbar" class="bevel-out">
+    <button id="btnStart" class="w-btn"><span>🪟</span><span>开始</span></button>
+    <div id="taskButtons"></div>
+    <div class="tray-box bevel-in">
+      <span title="56K 拨号已连接">📞</span>
+      <span id="trayClock">12:00</span>
+    </div>
+  </div>
+
+  <!-- 蓝屏彩蛋遮罩 -->
+  <div id="bsod" class="hidden">
+    <p>*** STOP: 0x000000D1 (DRIVER_IRQL_NOT_LESS_OR_EQUAL)</p>
+    <p style="margin-top:14px;">A problem has been detected and Windows has been shut down to prevent damage to your computer.</p>
+    <p style="margin-top:14px;">这只是千禧年初经典的“蓝屏体验彩蛋”，没有任何真实损坏。</p>
+    <p style="margin-top:24px;">按任意键或点击下方按钮即可恢复桌面：</p>
+    <button class="w-btn" id="btnRecoverBsod" style="margin-top:14px;font-weight:bold;">立即恢复系统</button>
+  </div>
+
+  <script>
+  (() => {
+    // 复古合成音效（拨号/提示音）
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let actx = null;
+    let soundEnabled = true;
+
+    function beep(freq = 880, dur = 0.08, type = 'square') {
+      if (!soundEnabled || !AudioCtx) return;
+      if (!actx) actx = new AudioCtx();
+      if (actx.state === 'suspended') actx.resume().catch(() => {});
+      const now = actx.currentTime;
+      const osc = actx.createOscillator();
+      const gain = actx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(actx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.01);
+    }
+
+    // 时钟刷新
+    function updateClock() {
+      const d = new Date();
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      document.getElementById('trayClock').textContent = `${hh}:${mm}`;
+    }
+    updateClock();
+    setInterval(updateClock, 15000);
+
+    // 窗口管理与拖拽置顶
+    const APPS = [
+      { id: 'qq', title: '企鹅 QQ 2001', icon: '🐧' },
+      { id: 'browser', title: '搜星搜索', icon: '🌐' },
+      { id: 'notepad', title: '记事本', icon: '📝' },
+      { id: 'paint', title: '画图板', icon: '🎨' },
+      { id: 'mines', title: '扫雷', icon: '💣' },
+      { id: 'settings', title: '控制面板', icon: '⚙️' }
+    ];
+
+    let topZ = 15;
+    const winState = {};
+    APPS.forEach(a => {
+      winState[a.id] = { open: false, minimized: false };
+    });
+
+    function setActiveTitlebar(activeId) {
+      APPS.forEach(a => {
+        const tb = document.querySelector(`.win-titlebar[data-win="${a.id}"]`);
+        if (tb) tb.classList.toggle('inactive', a.id !== activeId);
+      });
+      renderTaskbar(activeId);
+    }
+
+    function openApp(id) {
+      const el = document.getElementById(`win-${id}`);
+      if (!el) return;
+      winState[id].open = true;
+      winState[id].minimized = false;
+      el.classList.remove('hidden');
+      topZ += 1;
+      el.style.zIndex = String(topZ);
+      beep(660, 0.05, 'triangle');
+      setActiveTitlebar(id);
+    }
+
+    function closeApp(id) {
+      const el = document.getElementById(`win-${id}`);
+      if (!el) return;
+      winState[id].open = false;
+      winState[id].minimized = false;
+      el.classList.add('hidden');
+      renderTaskbar(null);
+    }
+
+    function minimizeApp(id) {
+      const el = document.getElementById(`win-${id}`);
+      if (!el) return;
+      winState[id].minimized = true;
+      el.classList.add('hidden');
+      renderTaskbar(null);
+    }
+
+    function renderTaskbar(activeId) {
+      const bar = document.getElementById('taskButtons');
+      bar.innerHTML = '';
+      APPS.forEach(a => {
+        if (!winState[a.id].open) return;
+        const btn = document.createElement('button');
+        const isAct = !winState[a.id].minimized && a.id === activeId;
+        btn.className = `task-tab bevel-out ${isAct ? 'active' : ''}`;
+        btn.innerHTML = `<span>${a.icon}</span><span>${a.title}</span>`;
+        btn.addEventListener('click', () => {
+          if (winState[a.id].minimized || a.id !== activeId) {
+            openApp(a.id);
+          } else {
+            minimizeApp(a.id);
+          }
+        });
+        bar.appendChild(btn);
+      });
+    }
+
+    // 桌面图标点击选中与双击打开
+    document.querySelectorAll('.desk-icon').forEach(ico => {
+      ico.addEventListener('click', (e) => {
+        e.stopPropagation();
+        document.querySelectorAll('.desk-icon').forEach(x => x.classList.remove('selected'));
+        ico.classList.add('selected');
+        document.getElementById('startMenu').classList.add('hidden');
+      });
+      ico.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        openApp(ico.dataset.app);
+      });
+    });
+
+    document.getElementById('desktop').addEventListener('click', () => {
+      document.querySelectorAll('.desk-icon').forEach(x => x.classList.remove('selected'));
+      document.getElementById('startMenu').classList.add('hidden');
+    });
+
+    // 开始菜单开关
+    document.getElementById('btnStart').addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.getElementById('startMenu').classList.toggle('hidden');
+    });
+    document.querySelectorAll('.start-item').forEach(item => {
+      item.addEventListener('click', () => {
+        document.getElementById('startMenu').classList.add('hidden');
+        openApp(item.dataset.app);
+      });
+    });
+
+    // 窗口标题栏拖动与控制按钮
+    let dragInfo = null;
+    document.querySelectorAll('.win-titlebar').forEach(tb => {
+      const id = tb.dataset.win;
+      const winEl = document.getElementById(`win-${id}`);
+      winEl.addEventListener('mousedown', () => {
+        topZ += 1;
+        winEl.style.zIndex = String(topZ);
+        setActiveTitlebar(id);
+      });
+
+      tb.addEventListener('mousedown', (e) => {
+        if (e.target.closest('.win-ctrl-btn')) return;
+        const rect = winEl.getBoundingClientRect();
+        dragInfo = {
+          el: winEl,
+          offsetX: e.clientX - rect.left,
+          offsetY: e.clientY - rect.top
+        };
+      });
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!dragInfo) return;
+      const nx = Math.max(0, Math.min(window.innerWidth - 120, e.clientX - dragInfo.offsetX));
+      const ny = Math.max(0, Math.min(window.innerHeight - 64, e.clientY - dragInfo.offsetY));
+      dragInfo.el.style.left = `${nx}px`;
+      dragInfo.el.style.top = `${ny}px`;
+    });
+
+    window.addEventListener('mouseup', () => {
+      dragInfo = null;
+    });
+
+    document.querySelectorAll('.win-ctrl-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.dataset.win;
+        if (btn.dataset.act === 'close') closeApp(id);
+        if (btn.dataset.act === 'min') minimizeApp(id);
+      });
+    });
+
+    // =========================================================================
+    // 1. 简易 QQ 交互逻辑
+    // =========================================================================
+    const qqLog = document.getElementById('qqLog');
+    const qqInput = document.getElementById('qqInput');
+    const qqBuddySel = document.getElementById('qqBuddySel');
+
+    function appendQqMsg(sender, text, isMe = false) {
+      const box = document.createElement('div');
+      box.className = `qq-msg ${isMe ? 'me' : 'peer'}`;
+      const timeStr = new Date().toTimeString().slice(0, 5);
+      box.innerHTML = `<div class="qq-meta">${sender} · ${timeStr}</div><div>${text}</div>`;
+      qqLog.appendChild(box);
+      qqLog.scrollTop = qqLog.scrollHeight;
+    }
+
+    appendQqMsg('阿杰', '在吗？我刚在搜星网下了个 MP3 皮肤，超酷！');
+    appendQqMsg('小琳', '周末去电玩城还是在家连局域网打游戏呀？');
+
+    function sendQqMessage() {
+      const txt = qqInput.value.trim();
+      if (!txt) return;
+      qqInput.value = '';
+      appendQqMsg('千禧游侠', txt, true);
+      beep(920, 0.06, 'sine');
+
+      const buddy = qqBuddySel.value;
+      setTimeout(() => {
+        const replies = {
+          '阿杰': ['哈哈，等我把这首歌传完就上线！', '你那台机子跑得动最新 3D 画面不？', '收到！回头语音聊。'],
+          '小琳': ['好呀，记得带上你的光盘！', '我刚把空间留言板背景换成了星空。', '滴滴滴～收到消息啦！'],
+          '老王': ['昨晚包夜差点没熬住，刚补完觉。', '走起，晚点一起去吃烤串！', '网速今天还算稳，没掉线。']
+        };
+        const pool = replies[buddy] || ['收到！'];
+        const reply = pool[Math.floor(Math.random() * pool.length)];
+        appendQqMsg(buddy, reply, false);
+        beep(740, 0.09, 'triangle');
+      }, 550);
+    }
+
+    document.getElementById('btnQqSend').addEventListener('click', sendQqMessage);
+    qqInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') sendQqMessage();
+    });
+
+    document.getElementById('btnQqBuzz').addEventListener('click', () => {
+      const winEl = document.getElementById('win-qq');
+      beep(520, 0.14, 'sawtooth');
+      appendQqMsg('系统提示', `你向 ${qqBuddySel.value} 发送了一个窗口抖动！`, true);
+      winEl.style.transform = 'translateX(5px)';
+      setTimeout(() => { winEl.style.transform = 'translateX(-5px)'; }, 60);
+      setTimeout(() => { winEl.style.transform = 'translateX(0px)'; }, 120);
+    });
+
+    document.getElementById('qqStatusSel').addEventListener('change', (e) => {
+      const st = e.target.value;
+      document.getElementById('qqStatusText').textContent = `● ${st} · 千禧在线状态`;
+    });
+
+    // =========================================================================
+    // 2. 千禧风搜索引擎逻辑
+    // =========================================================================
+    const SEARCH_DB = [
+      { title: '2001 个人电脑装机与攒机入门指南', url: 'http://pcdiy.starsearch.net/2001/guide.htm', tags: ['电脑', '装机', '硬件', '显卡'], summary: '详解奔腾处理器、SDRAM 内存条、CRT 显示器色彩调试与机箱走线技巧，告别高价品牌机。' },
+      { title: '随身听与 MP3 播放器音质随笔', url: 'http://audio.starsearch.net/mp3/walkman.htm', tags: ['随身听', 'MP3', '音乐', '磁带'], summary: '从 CD 随身听防震到第一批闪存 MP3，记录便携听歌时代的快乐与烦恼。' },
+      { title: '个人主页制作：计数器、留言本与 Marquee 跑马灯', url: 'http://web101.starsearch.net/html/home.htm', tags: ['网页', '主页', '代码', '互联网'], summary: '用纯 HTML 搭建属于自己的千禧年个人网站，加上访客计数器才算正式开张。' },
+      { title: '局域网对战与单机休闲小游戏合集', url: 'http://games.starsearch.net/lan/list.htm', tags: ['游戏', '扫雷', '联机', '对战'], summary: '下课或周末与好友面对面联机切磋，扫雷冲刺纪录也是硬核较量。' },
+      { title: '拨号上网提速与防断线小贴士', url: 'http://net56k.starsearch.net/dialup/tips.htm', tags: ['上网', '拨号', '网络', '电脑'], summary: '听着调制解调器熟悉的“滋啦”握手声连上网，合理安排下载时间省话费。' },
+      { title: '新世纪太空探索与天文望远镜观测手记', url: 'http://space.starsearch.net/astro/2001.htm', tags: ['太空', '天文', '星星', '科普'], summary: '步入 21 世纪，仰望夜空中的行星与星团，记录业余天文观测的浪漫。' },
+      { title: '校园 BBS 灌水与电子贺卡精选', url: 'http://bbs.starsearch.net/campus/cards.htm', tags: ['BBS', '贺卡', '校园', '社交'], summary: '节日给好友发一张带音乐的电子贺卡，在论坛里盖楼聊天是当年最时髦的事。' },
+      { title: '像素图标与复古壁纸收藏馆', url: 'http://art.starsearch.net/pixel/wall.htm', tags: ['壁纸', '画图', '显示', '设计'], summary: '精选低色深像素图标与干净桌面背景，让老显示器也能清爽耐看。' }
+    ];
+
+    function runSearch(query = '') {
+      const q = query.trim().toLowerCase();
+      const list = q
+        ? SEARCH_DB.filter(item =>
+            item.title.toLowerCase().includes(q) ||
+            item.summary.toLowerCase().includes(q) ||
+            item.tags.some(t => t.toLowerCase().includes(q))
+          )
+        : SEARCH_DB;
+
+      const wrapRes = document.getElementById('searchResults');
+      const tip = document.getElementById('searchCountTip');
+      tip.textContent = q ? `搜索“${query.trim()}”共找到 ${list.length} 条结果` : `已收录 ${list.length} 条千禧年经典网页简报`;
+
+      wrapRes.innerHTML = '';
+      if (list.length === 0) {
+        wrapRes.innerHTML = '<div style="padding:14px;color:#64748b;">没有找到匹配条目，试试搜“电脑、随身听、网页、游戏、太空”或点“全部收录”。</div>';
+        return;
+      }
+
+      list.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'res-item';
+        div.innerHTML = `
+          <div class="res-title">${item.title}</div>
+          <div class="res-url">${item.url}</div>
+          <div style="color:#334155;line-height:1.45;">${item.summary}</div>
+        `;
+        div.querySelector('.res-title').addEventListener('click', () => {
+          beep(800, 0.05, 'sine');
+          tip.textContent = `正在浏览：${item.title}`;
+        });
+        wrapRes.appendChild(div);
+      });
+    }
+
+    document.getElementById('btnSearchGo').addEventListener('click', () => {
+      runSearch(document.getElementById('searchInput').value);
+    });
+    document.getElementById('btnSearchAll').addEventListener('click', () => {
+      document.getElementById('searchInput').value = '';
+      runSearch('');
+    });
+    document.getElementById('searchInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') runSearch(e.target.value);
+    });
+    runSearch('');
+
+    // =========================================================================
+    // 3. 记事本逻辑
+    // =========================================================================
+    const noteArea = document.getElementById('noteArea');
+    const noteStatus = document.getElementById('noteStatus');
+    try {
+      const saved = localStorage.getItem('millennium_note_v1');
+      if (saved !== null) noteArea.value = saved;
+    } catch (_) {}
+
+    document.getElementById('btnNoteSave').addEventListener('click', () => {
+      try {
+        localStorage.setItem('millennium_note_v1', noteArea.value);
+        noteStatus.textContent = '已暂存到浏览器';
+      } catch (_) {
+        noteStatus.textContent = '已更新';
+      }
+      beep(780, 0.06, 'sine');
+    });
+
+    document.getElementById('btnNoteClear').addEventListener('click', () => {
+      noteArea.value = '';
+      noteStatus.textContent = '已清空';
+    });
+
+    // =========================================================================
+    // 4. 画图板逻辑
+    // =========================================================================
+    const pCanvas = document.getElementById('paintCanvas');
+    const pCtx = pCanvas.getContext('2d');
+    pCtx.fillStyle = '#ffffff';
+    pCtx.fillRect(0, 0, pCanvas.width, pCanvas.height);
+
+    const swatches = ['#111827', '#dc2626', '#2563eb', '#16a34a', '#d97706', '#9333ea'];
+    let curColor = swatches[0];
+    let erasing = false;
+    let painting = false;
+    let lastPt = null;
+
+    const swatchBar = document.getElementById('paintSwatches');
+    swatches.forEach((col, i) => {
+      const sw = document.createElement('button');
+      sw.style.cssText = `width:18px;height:18px;background:${col};border:${i === 0 ? '2px solid #000' : '1px solid #404040'};cursor:pointer;`;
+      sw.addEventListener('click', () => {
+        curColor = col;
+        erasing = false;
+        swatchBar.querySelectorAll('button').forEach(b => (b.style.border = '1px solid #404040'));
+        sw.style.border = '2px solid #000';
+      });
+      swatchBar.appendChild(sw);
+    });
+
+    document.getElementById('btnEraser').addEventListener('click', () => {
+      erasing = true;
+      swatchBar.querySelectorAll('button').forEach(b => (b.style.border = '1px solid #404040'));
+    });
+
+    document.getElementById('btnPaintClear').addEventListener('click', () => {
+      pCtx.fillStyle = '#ffffff';
+      pCtx.fillRect(0, 0, pCanvas.width, pCanvas.height);
+    });
+
+    function getCanvasPos(e) {
+      const rect = pCanvas.getBoundingClientRect();
+      return {
+        x: (e.clientX - rect.left) * (pCanvas.width / rect.width),
+        y: (e.clientY - rect.top) * (pCanvas.height / rect.height)
+      };
+    }
+
+    pCanvas.addEventListener('mousedown', (e) => {
+      painting = true;
+      lastPt = getCanvasPos(e);
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!painting || !lastPt) return;
+      const pt = getCanvasPos(e);
+      pCtx.strokeStyle = erasing ? '#ffffff' : curColor;
+      pCtx.lineWidth = erasing ? 14 : 3;
+      pCtx.lineCap = 'round';
+      pCtx.beginPath();
+      pCtx.moveTo(lastPt.x, lastPt.y);
+      pCtx.lineTo(pt.x, pt.y);
+      pCtx.stroke();
+      lastPt = pt;
+    });
+    window.addEventListener('mouseup', () => {
+      painting = false;
+      lastPt = null;
+    });
+
+    // =========================================================================
+    // 5. 扫雷逻辑（9x9，10 颗雷）
+    // =========================================================================
+    const M_SIZE = 9;
+    const M_MINES = 10;
+    let mineBoard = [];
+    let mineOver = false;
+
+    function initMines() {
+      mineOver = false;
+      document.getElementById('btnMineReset').textContent = '🙂';
+      document.getElementById('mineStatus').textContent = '进行中';
+      document.getElementById('mineFlags').textContent = `🚩 ${M_MINES}`;
+
+      mineBoard = Array.from({ length: M_SIZE }, () =>
+        Array.from({ length: M_SIZE }, () => ({ mine: false, open: false, flag: false, adj: 0 }))
+      );
+
+      let placed = 0;
+      while (placed < M_MINES) {
+        const r = Math.floor(Math.random() * M_SIZE);
+        const c = Math.floor(Math.random() * M_SIZE);
+        if (!mineBoard[r][c].mine) {
+          mineBoard[r][c].mine = true;
+          placed++;
+        }
+      }
+
+      for (let r = 0; r < M_SIZE; r++) {
+        for (let c = 0; c < M_SIZE; c++) {
+          if (mineBoard[r][c].mine) continue;
+          let cnt = 0;
+          for (let dr = -1; dr <= 1; dr++) {
+            for (let dc = -1; dc <= 1; dc++) {
+              const nr = r + dr, nc = c + dc;
+              if (nr >= 0 && nr < M_SIZE && nc >= 0 && nc < M_SIZE && mineBoard[nr][nc].mine) cnt++;
+            }
+          }
+          mineBoard[r][c].adj = cnt;
+        }
+      }
+      renderMines();
+    }
+
+    function revealCell(r, c) {
+      if (mineOver) return;
+      const cell = mineBoard[r][c];
+      if (cell.open || cell.flag) return;
+      cell.open = true;
+
+      if (cell.mine) {
+        mineOver = true;
+        document.getElementById('btnMineReset').textContent = '😵';
+        document.getElementById('mineStatus').textContent = '踩雷了';
+        beep(220, 0.2, 'sawtooth');
+        for (let rr = 0; rr < M_SIZE; rr++) {
+          for (let cc = 0; cc < M_SIZE; cc++) {
+            if (mineBoard[rr][cc].mine) mineBoard[rr][cc].open = true;
+          }
+        }
+        renderMines();
+        return;
+      }
+
+      if (cell.adj === 0) {
+        for (let dr = -1; dr <= 1; dr++) {
+          for (let dc = -1; dc <= 1; dc++) {
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < M_SIZE && nc >= 0 && nc < M_SIZE) revealCell(nr, nc);
+          }
+        }
+      }
+
+      // 检查是否扫清所有安全格
+      let safeLeft = 0;
+      for (let rr = 0; rr < M_SIZE; rr++) {
+        for (let cc = 0; cc < M_SIZE; cc++) {
+          if (!mineBoard[rr][cc].mine && !mineBoard[rr][cc].open) safeLeft++;
+        }
+      }
+      if (safeLeft === 0) {
+        mineOver = true;
+        document.getElementById('btnMineReset').textContent = '😎';
+        document.getElementById('mineStatus').textContent = '通关！';
+        beep(1040, 0.14, 'triangle');
+      }
+      renderMines();
+    }
+
+    function renderMines() {
+      const grid = document.getElementById('mineGrid');
+      grid.innerHTML = '';
+      let flagsUsed = 0;
+
+      for (let r = 0; r < M_SIZE; r++) {
+        for (let c = 0; c < M_SIZE; c++) {
+          const cell = mineBoard[r][c];
+          if (cell.flag) flagsUsed++;
+          const div = document.createElement('div');
+          div.className = `mine-cell ${cell.open ? 'open' : 'bevel-out'}`;
+
+          if (cell.open) {
+            if (cell.mine) div.textContent = '💣';
+            else if (cell.adj > 0) {
+              div.textContent = String(cell.adj);
+              const numCols = ['#000', '#1d4ed8', '#15803d', '#b91c1c', '#6d28d9'];
+              div.style.color = numCols[cell.adj] || '#111';
+            }
+          } else if (cell.flag) {
+            div.textContent = '🚩';
+          }
+
+          div.addEventListener('click', () => revealCell(r, c));
+          div.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            if (mineOver || cell.open) return;
+            cell.flag = !cell.flag;
+            renderMines();
+          });
+          grid.appendChild(div);
+        }
+      }
+      document.getElementById('mineFlags').textContent = `🚩 ${Math.max(0, M_MINES - flagsUsed)}`;
+    }
+
+    document.getElementById('btnMineReset').addEventListener('click', initMines);
+    initMines();
+
+    // =========================================================================
+    // 6. 控制面板设置与蓝屏彩蛋
+    // =========================================================================
+    document.querySelectorAll('[data-theme]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.theme;
+        if (t === 'blue') document.body.style.background = 'radial-gradient(circle at 25% 20%, #4e88c7, #264d7a 75%)';
+        if (t === 'teal') document.body.style.background = 'radial-gradient(circle at 25% 20%, #2f8f83, #134e4a 75%)';
+        if (t === 'plum') document.body.style.background = 'radial-gradient(circle at 25% 20%, #5c5470, #2b2640 75%)';
+        beep(600, 0.05, 'sine');
+      });
+    });
+
+    const crtOverlay = document.getElementById('crtOverlay');
+    const btnToggleCrt = document.getElementById('btnToggleCrt');
+    btnToggleCrt.addEventListener('click', () => {
+      const isOff = crtOverlay.classList.toggle('hidden');
+      btnToggleCrt.textContent = isOff ? '已关闭' : '已开启';
+    });
+
+    const btnToggleSound = document.getElementById('btnToggleSound');
+    btnToggleSound.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      btnToggleSound.textContent = soundEnabled ? '已开启' : '已关闭';
+    });
+
+    document.getElementById('btnTriggerBsod').addEventListener('click', () => {
+      beep(190, 0.35, 'sawtooth');
+      document.getElementById('bsod').classList.remove('hidden');
+    });
+
+    document.getElementById('btnRecoverBsod').addEventListener('click', () => {
+      document.getElementById('bsod').classList.add('hidden');
+      beep(880, 0.08, 'triangle');
+    });
+
+    // 开局默认先打开“企鹅 QQ 2001”与“搜星搜索”，方便一眼看到氛围
+    openApp('browser');
+    openApp('qq');
+  })();
+  </script>
+</body>
+</html>
