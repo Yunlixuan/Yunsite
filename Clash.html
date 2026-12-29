@@ -1,0 +1,2427 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>绿野要塞 · 3D视角塔防</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0a1410;color:#eef6ee;font-family:'PingFang SC','Microsoft YaHei',sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+  #app{position:relative;width:100vw;height:100vh;overflow:hidden;background:#0b1912}
+  canvas#game{display:block;width:100%;height:100%;cursor:grab}
+  canvas#game:active{cursor:grabbing}
+
+  /* 顶栏 */
+  #hud-top{position:absolute;top:6px;left:8px;right:8px;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;pointer-events:none}
+  .top-left,.top-right{display:flex;align-items:center;gap:5px;flex-wrap:wrap;pointer-events:auto}
+  .pill{background:rgba(8,16,12,.86);border:1px solid rgba(140,210,160,.34);border-radius:8px;padding:5px 9px;font-size:11px;font-weight:700;color:#d7eddd;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.4)}
+  .pill b{color:#ffd166;font-family:monospace;font-size:12px}
+  .pill.core-pill b{color:#7df0a8}
+  .btn{background:linear-gradient(180deg,rgba(32,54,42,.96),rgba(14,26,20,.98));border:1px solid rgba(140,210,160,.4);border-radius:8px;color:#dff5e6;font-size:11px;font-weight:800;padding:6px 9px;cursor:pointer;white-space:nowrap}
+  .btn:active{transform:scale(.96)}
+  .btn.gold{border-color:#ffd166;color:#ffd166;background:linear-gradient(180deg,rgba(54,40,12,.96),rgba(24,16,4,.98))}
+  .btn.green{border-color:#4ade80;color:#86efac;background:linear-gradient(180deg,rgba(16,48,28,.96),rgba(6,20,10,.98))}
+  .btn.red{border-color:#f87171;color:#fecaca;background:linear-gradient(180deg,rgba(54,16,16,.96),rgba(24,6,6,.98))}
+  .btn:disabled{opacity:.38;cursor:not-allowed}
+  a.btn{text-decoration:none;display:inline-flex;align-items:center}
+
+  /* 左侧建造面板 */
+  #build-panel{position:absolute;left:8px;top:56px;bottom:64px;width:188px;z-index:25;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+  .panel-box{pointer-events:auto;background:rgba(8,16,12,.88);border:1px solid rgba(130,200,150,.28);border-radius:12px;padding:7px;backdrop-filter:blur(4px);box-shadow:0 6px 20px rgba(0,0,0,.45);overflow-y:auto}
+  .panel-title{font-size:11px;font-weight:900;color:#9ee0b3;letter-spacing:1px;margin-bottom:5px;display:flex;justify-content:space-between;align-items:center}
+  .build-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  .build-btn{position:relative;border:1px solid rgba(130,200,150,.28);background:linear-gradient(160deg,rgba(24,40,30,.92),rgba(10,18,14,.96));border-radius:8px;padding:5px 4px;cursor:pointer;text-align:center;color:#dff5e6;transition:.12s}
+  .build-btn:hover{border-color:#ffd166}
+  .build-btn.selected{border-color:#ffd166;background:linear-gradient(160deg,rgba(56,42,16,.95),rgba(24,16,6,.98));box-shadow:0 0 12px rgba(255,209,102,.4)}
+  .build-btn.poor{opacity:.45}
+  .build-btn .ico{font-size:18px;line-height:1.1}
+  .build-btn .nm{font-size:10px;font-weight:800;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .build-btn .cost{font-size:9px;color:#ffd166;font-family:monospace}
+  .build-btn .sub{font-size:8px;color:#92b5a0}
+
+  /* 选中建筑信息面板 */
+  #info-panel{position:absolute;right:8px;top:56px;width:204px;z-index:26;background:rgba(8,16,12,.92);border:1.5px solid #ffd166;border-radius:12px;padding:9px;box-shadow:0 8px 26px rgba(0,0,0,.6);display:none}
+  #info-panel.show{display:block}
+  #info-panel h3{font-size:14px;color:#ffd166;margin-bottom:4px;display:flex;justify-content:space-between}
+  #info-panel .stat{font-size:10.5px;color:#c2dcc9;line-height:1.55}
+  #info-panel .stat b{color:#fff}
+  #info-panel .actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+  #info-panel .actions .btn{flex:1 1 46%;text-align:center;padding:5px 4px;font-size:10.5px}
+
+  /* 底部提示 */
+  #bottom-hint{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);z-index:22;pointer-events:none;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:96vw}
+  #bottom-hint .hint-chip{background:rgba(8,16,12,.82);border:1px solid rgba(140,210,160,.22);border-radius:999px;padding:4px 10px;font-size:10px;color:#a9cbb5}
+
+  /* Toast */
+  #toast{position:absolute;left:50%;top:92px;transform:translateX(-50%) translateY(-8px);z-index:60;background:rgba(24,16,6,.96);border:1.5px solid #ffd166;color:#fff2c8;font-size:12px;font-weight:800;padding:7px 16px;border-radius:999px;opacity:0;transition:.2s;pointer-events:none;white-space:nowrap;box-shadow:0 6px 20px rgba(0,0,0,.6)}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* 弹窗 */
+  #modal-layer{position:fixed;inset:0;z-index:100;background:rgba(4,10,8,.86);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:14px}
+  #modal-layer.hidden{display:none}
+  .modal-box{width:100%;max-width:820px;max-height:92vh;overflow-y:auto;background:linear-gradient(165deg,#16261d,#0a120e);border:2px solid #86b394;border-radius:14px;padding:16px 18px;box-shadow:0 14px 50px rgba(0,0,0,.85)}
+  .modal-box h2{text-align:center;font-size:21px;color:#ffd166;letter-spacing:2px;margin-bottom:4px}
+  .modal-sub{text-align:center;font-size:12px;color:#9cb8a6;margin-bottom:12px}
+  .level-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:9px;margin-bottom:12px}
+  .level-card{background:linear-gradient(160deg,rgba(26,42,33,.95),rgba(10,18,14,.98));border:1.5px solid rgba(130,200,150,.3);border-radius:10px;padding:10px;cursor:pointer;transition:.15s}
+  .level-card:hover{border-color:#ffd166;transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.45)}
+  .level-card.sandbox{border-color:#60a5fa;background:linear-gradient(160deg,rgba(18,32,54,.95),rgba(8,14,24,.98))}
+  .level-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+  .level-name{font-size:13px;font-weight:900;color:#f0fff4}
+  .level-diff{font-size:9px;font-weight:800;padding:1px 6px;border-radius:999px}
+  .diff-easy{background:rgba(74,222,128,.18);color:#86efac;border:1px solid rgba(74,222,128,.4)}
+  .diff-normal{background:rgba(251,191,36,.16);color:#fcd34d;border:1px solid rgba(251,191,36,.4)}
+  .diff-hard{background:rgba(248,113,113,.16);color:#fecaca;border:1px solid rgba(248,113,113,.4)}
+  .diff-sandbox{background:rgba(96,165,250,.18);color:#93c5fd;border:1px solid rgba(96,165,250,.45)}
+  .level-desc{font-size:10.5px;color:#9cb8a6;line-height:1.4}
+  .level-meta{font-size:10px;color:#7fa48d;margin-top:5px;font-family:monospace}
+  .big-btn{display:block;width:100%;padding:10px;border:none;border-radius:9px;background:linear-gradient(180deg,#b8862b,#7a5512);color:#fff8e0;font-size:14px;font-weight:900;cursor:pointer;margin-top:6px}
+  .big-btn.sec{background:linear-gradient(180deg,#243d30,#122119);border:1px solid #7fa48d;color:#dff5e6;font-size:12.5px}
+  .guide-list{font-size:11.5px;line-height:1.65;color:#c4dacb;background:rgba(8,16,12,.7);border:1px solid rgba(130,200,150,.24);border-radius:9px;padding:10px 12px;margin-bottom:10px}
+  .guide-list b{color:#ffd166}
+
+  @media (max-width:760px){
+    #build-panel{width:158px;top:50px;bottom:44px}
+    .build-grid{grid-template-columns:1fr 1fr}
+    #info-panel{width:176px;top:50px}
+    .pill{font-size:10px;padding:4px 7px}
+    .btn{font-size:10px;padding:5px 7px}
+    .level-grid{grid-template-columns:1fr 1fr}
+  }
+  @media (max-width:480px){
+    #build-panel{width:132px}
+    .build-btn .ico{font-size:15px}
+    .build-btn .nm{font-size:9px}
+    .build-btn .sub{display:none}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <div id="hud-top">
+    <div class="top-left">
+      <div class="pill" id="pill-level">关卡：—</div>
+      <div class="pill">金币 <b id="pill-gold">0</b></div>
+      <div class="pill core-pill">核心 <b id="pill-core">1600</b></div>
+      <div class="pill" id="pill-wave">波次 0/0</div>
+    </div>
+    <div class="top-right">
+      <button class="btn green" id="btn-start-wave">开始第 1 波</button>
+      <button class="btn" id="btn-pause">暂停</button>
+      <button class="btn" id="btn-speed">速度 1x</button>
+      <button class="btn" id="btn-rot-l">↺</button>
+      <button class="btn" id="btn-rot-r">↻</button>
+      <button class="btn" id="btn-zoom-in">＋</button>
+      <button class="btn" id="btn-zoom-out">－</button>
+      <button class="btn gold" id="btn-menu">关卡</button>
+      <button class="btn" id="btn-help">玩法</button>
+      <a class="btn red" href="https://yunlixuan.github.io/Yunsite/">← 返回总站</a>
+    </div>
+  </div>
+
+  <div id="build-panel">
+    <div class="panel-box" style="flex:1">
+      <div class="panel-title"><span>建造防御</span><span id="build-cancel" style="color:#ffd166;cursor:pointer;display:none">取消</span></div>
+      <div class="build-grid" id="build-grid"></div>
+      <div id="build-tip" style="font-size:9.5px;color:#8fb09c;line-height:1.4;margin-top:6px"></div>
+    </div>
+  </div>
+
+  <div id="info-panel"></div>
+
+  <div id="bottom-hint">
+    <div class="hint-chip">拖动平移视角</div>
+    <div class="hint-chip">双指/滚轮缩放</div>
+    <div class="hint-chip">点击空地建造 / 点击建筑升级</div>
+  </div>
+
+  <div id="toast"></div>
+  <div id="modal-layer"><div class="modal-box" id="modal-box"></div></div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const GRID = 24;
+  const MIN_BUILD = 2, MAX_BUILD = 21;
+
+  // ================= 数据定义 =================
+  const BUILDINGS = {
+    core: { name:'大本营', icon:'🏰', cost:0, maxLv:1, hp:1600, category:'core', desc:'核心建筑，被摧毁即失败。' },
+    wall: { name:'城墙', icon:'🧱', cost:20, maxLv:5, hp:760, category:'wall', desc:'阻挡地面敌人，迫使其绕路或破墙。' },
+    cannon: { name:'加农炮', icon:'💣', cost:80, maxLv:5, hp:430, dmg:30, cd:0.9, range:5.6, target:'ground', pref:'nearest', category:'def', desc:'单体对地，高单发伤害。' },
+    arrow: { name:'箭塔', icon:'🏹', cost:100, maxLv:5, hp:520, dmg:19, cd:0.45, range:6.8, target:'both', pref:'nearest', category:'def', desc:'高频单体，可同时打地面与空中。' },
+    mortar: { name:'迫击炮', icon:'🧨', cost:150, maxLv:5, hp:390, dmg:54, cd:3.0, range:9.2, minRange:3.2, splash:1.55, target:'ground', pref:'cluster', category:'def', desc:'超远范围溅射，有最小射程盲区。' },
+    airdef: { name:'防空火箭', icon:'🚀', cost:150, maxLv:5, hp:460, dmg:62, cd:1.05, range:8.2, target:'air', pref:'nearest', category:'def', desc:'只打空中目标，高额对空伤害。' },
+    mage: { name:'雷霆法塔', icon:'🔮', cost:170, maxLv:5, hp:450, dmg:36, cd:0.85, range:5.8, chain:2, target:'both', pref:'cluster', category:'def', desc:'对空对地，带连锁闪电。' },
+    garrison: { name:'城防守军', icon:'🛡️', cost:130, maxLv:5, hp:620, dmg:24, cd:0.55, range:3.6, target:'ground', pref:'nearest', category:'def', desc:'近战守卫拦截周边地面敌人。' },
+    bombTrap: { name:'炸弹陷阱', icon:'💥', cost:40, maxLv:1, hp:1, dmg:95, splash:1.9, trap:true, category:'trap', desc:'触发式范围爆炸，一次性消耗。' },
+    springTrap: { name:'弹簧陷阱', icon:'🪤', cost:35, maxLv:1, hp:1, dmg:130, knock:2.2, trap:true, category:'trap', desc:'重创小型敌人并击退，一次性消耗。' },
+    frostTrap: { name:'冰冻陷阱', icon:'❄️', cost:55, maxLv:1, hp:1, dmg:22, splash:2.3, slow:0.45, slowTime:4.5, trap:true, category:'trap', desc:'范围伤害并大幅减速，一次性消耗。' },
+    airTrap: { name:'防空地雷', icon:'🎈', cost:60, maxLv:1, hp:1, dmg:160, splash:2.3, airOnly:true, trap:true, category:'trap', desc:'只触发空中敌人，范围高伤。' }
+  };
+
+  const ENEMIES = {
+    raider: { name:'野蛮步兵', hp:125, dmg:16, cd:1.0, speed:1.4, range:0.75, reward:8, color:'#f59e0b', pref:'any', size:1.0 },
+    goblin: { name:'疾行哥布林', hp:85, dmg:12, cd:0.75, speed:2.15, range:0.7, reward:6, color:'#22c55e', pref:'nearest', size:0.85 },
+    brute: { name:'铁甲盾卫', hp:300, dmg:28, cd:1.2, speed:1.0, range:0.85, reward:16, color:'#38bdf8', pref:'defense', size:1.15 },
+    wallbreaker: { name:'破墙野猪', hp:330, dmg:52, cd:1.1, speed:1.75, range:0.8, reward:18, color:'#d97706', pref:'wall', size:1.1, wallBonus:3.2 },
+    giant: { name:'山岭巨人', hp:950, dmg:48, cd:1.7, speed:0.72, range:1.05, reward:46, color:'#a16207', pref:'defense', size:1.65, splash:1.15 },
+    balloon: { name:'空中气球', hp:350, dmg:52, cd:1.6, speed:1.0, range:1.15, flying:true, height:2.3, splash:1.45, reward:30, color:'#ef4444', pref:'defense', size:1.3 },
+    dragon: { name:'焚空飞龙', hp:490, dmg:36, cd:1.0, speed:1.3, range:1.25, flying:true, height:2.7, splash:1.15, reward:38, color:'#e11d48', pref:'any', size:1.35 },
+    siege: { name:'攻城冲车', hp:1350, dmg:82, cd:1.9, speed:0.55, range:1.65, reward:56, color:'#64748b', pref:'core', size:1.7, splash:1.35 },
+    boss: { name:'深渊巨像', hp:3000, dmg:105, cd:1.8, speed:0.6, range:1.55, reward:140, color:'#7c3aed', pref:'defense', size:2.0, splash:1.65 }
+  };
+
+  const LEVELS = [
+    { name:'第1关 · 绿野初防', desc:'北侧步兵试探，熟悉建造与防御节奏。', startGold:650, coreHp:1600, diff:'简单',
+      waves:[
+        [{type:'raider',count:6,interval:1.15,side:'n'}],
+        [{type:'raider',count:8,interval:0.95,side:'n'},{type:'goblin',count:4,interval:0.7,side:'w'}],
+        [{type:'raider',count:8,interval:0.85,side:'n'},{type:'brute',count:3,interval:1.4,side:'e'}]
+      ]},
+    { name:'第2关 · 双路夹击', desc:'北侧与西侧同时进兵，需注意火力分散。', startGold:700, coreHp:1700, diff:'简单',
+      waves:[
+        [{type:'raider',count:8,interval:1.0,side:'n'},{type:'raider',count:6,interval:1.1,side:'w'}],
+        [{type:'goblin',count:10,interval:0.65,side:'n'},{type:'brute',count:3,interval:1.3,side:'w'}],
+        [{type:'raider',count:10,interval:0.8,side:'e'},{type:'wallbreaker',count:2,interval:1.6,side:'n'}],
+        [{type:'brute',count:5,interval:1.2,side:'n'},{type:'goblin',count:8,interval:0.6,side:'e'}]
+      ]},
+    { name:'第3关 · 破墙先锋', desc:'破墙野猪会优先攻击城墙，注意墙后火力。', startGold:740, coreHp:1800, diff:'普通',
+      waves:[
+        [{type:'raider',count:8,interval:0.9,side:'w'},{type:'wallbreaker',count:3,interval:1.4,side:'n'}],
+        [{type:'brute',count:5,interval:1.2,side:'n'},{type:'goblin',count:8,interval:0.55,side:'w'}],
+        [{type:'wallbreaker',count:5,interval:1.1,side:'e'},{type:'raider',count:8,interval:0.8,side:'n'}],
+        [{type:'giant',count:2,interval:2.2,side:'n'},{type:'raider',count:10,interval:0.7,side:'w'}]
+      ]},
+    { name:'第4关 · 空中阴影', desc:'空中气球无视城墙，必须提前布置对空火力。', startGold:780, coreHp:1850, diff:'普通',
+      waves:[
+        [{type:'balloon',count:3,interval:1.8,side:'n'},{type:'raider',count:8,interval:0.9,side:'w'}],
+        [{type:'balloon',count:4,interval:1.6,side:'e'},{type:'goblin',count:10,interval:0.6,side:'n'}],
+        [{type:'brute',count:4,interval:1.3,side:'w'},{type:'balloon',count:4,interval:1.5,side:'n'}],
+        [{type:'balloon',count:6,interval:1.3,side:'n'},{type:'raider',count:10,interval:0.7,side:'e'}]
+      ]},
+    { name:'第5关 · 龙焰来袭', desc:'飞龙具有范围吐息，防御建筑需要更高血量与防空。', startGold:820, coreHp:1950, diff:'普通',
+      waves:[
+        [{type:'dragon',count:2,interval:2.0,side:'e'},{type:'raider',count:8,interval:0.9,side:'n'}],
+        [{type:'balloon',count:4,interval:1.5,side:'w'},{type:'brute',count:4,interval:1.2,side:'e'}],
+        [{type:'dragon',count:3,interval:1.7,side:'n'},{type:'goblin',count:12,interval:0.5,side:'w'}],
+        [{type:'dragon',count:4,interval:1.5,side:'e'},{type:'wallbreaker',count:4,interval:1.2,side:'n'}],
+        [{type:'dragon',count:4,interval:1.4,side:'w'},{type:'balloon',count:5,interval:1.4,side:'e'},{type:'giant',count:2,interval:2.2,side:'n'}]
+      ]},
+    { name:'第6关 · 钢铁冲城', desc:'攻城冲车直扑核心，务必用城墙与迫击炮拖延。', startGold:860, coreHp:2050, diff:'普通',
+      waves:[
+        [{type:'siege',count:1,interval:3.0,side:'n'},{type:'raider',count:10,interval:0.8,side:'w'}],
+        [{type:'brute',count:6,interval:1.1,side:'e'},{type:'wallbreaker',count:4,interval:1.2,side:'n'}],
+        [{type:'siege',count:2,interval:2.6,side:'w'},{type:'goblin',count:14,interval:0.5,side:'e'}],
+        [{type:'balloon',count:5,interval:1.4,side:'n'},{type:'brute',count:5,interval:1.1,side:'w'}],
+        [{type:'siege',count:2,interval:2.2,side:'e'},{type:'dragon',count:3,interval:1.6,side:'n'},{type:'giant',count:2,interval:2.0,side:'w'}]
+      ]},
+    { name:'第7关 · 疾风群袭', desc:'大量高速哥布林与气球，考验范围与射速。', startGold:880, coreHp:2100, diff:'困难',
+      waves:[
+        [{type:'goblin',count:18,interval:0.42,side:'n'},{type:'balloon',count:3,interval:1.5,side:'e'}],
+        [{type:'goblin',count:20,interval:0.38,side:'w'},{type:'raider',count:12,interval:0.65,side:'e'}],
+        [{type:'dragon',count:3,interval:1.5,side:'n'},{type:'goblin',count:18,interval:0.4,side:'e'}],
+        [{type:'balloon',count:7,interval:1.2,side:'w'},{type:'wallbreaker',count:5,interval:1.0,side:'n'}],
+        [{type:'goblin',count:24,interval:0.32,side:'n'},{type:'dragon',count:4,interval:1.4,side:'w'},{type:'balloon',count:5,interval:1.2,side:'e'}]
+      ]},
+    { name:'第8关 · 巨岭压境', desc:'山岭巨人配飞龙与破墙手，多波高压。', startGold:920, coreHp:2150, diff:'困难',
+      waves:[
+        [{type:'giant',count:3,interval:2.0,side:'n'},{type:'raider',count:10,interval:0.8,side:'w'}],
+        [{type:'dragon',count:4,interval:1.5,side:'e'},{type:'wallbreaker',count:5,interval:1.0,side:'n'}],
+        [{type:'giant',count:4,interval:1.8,side:'w'},{type:'balloon',count:6,interval:1.3,side:'e'}],
+        [{type:'siege',count:2,interval:2.4,side:'n'},{type:'brute',count:7,interval:1.0,side:'w'},{type:'dragon',count:3,interval:1.5,side:'e'}],
+        [{type:'giant',count:5,interval:1.6,side:'n'},{type:'dragon',count:5,interval:1.3,side:'w'},{type:'balloon',count:6,interval:1.2,side:'e'}]
+      ]},
+    { name:'第9关 · 四面楚歌', desc:'四方向持续进攻，需要均衡防线与陷阱。', startGold:960, coreHp:2200, diff:'困难',
+      waves:[
+        [{type:'raider',count:10,interval:0.8,side:'n'},{type:'goblin',count:12,interval:0.5,side:'e'},{type:'brute',count:4,interval:1.2,side:'w'}],
+        [{type:'balloon',count:5,interval:1.3,side:'n'},{type:'wallbreaker',count:5,interval:1.0,side:'s'}],
+        [{type:'dragon',count:4,interval:1.4,side:'e'},{type:'giant',count:3,interval:1.9,side:'w'},{type:'goblin',count:16,interval:0.4,side:'s'}],
+        [{type:'siege',count:2,interval:2.2,side:'n'},{type:'balloon',count:6,interval:1.2,side:'e'},{type:'dragon',count:4,interval:1.4,side:'w'}],
+        [{type:'giant',count:4,interval:1.8,side:'n'},{type:'wallbreaker',count:8,interval:0.9,side:'e'},{type:'dragon',count:5,interval:1.3,side:'s'},{type:'balloon',count:6,interval:1.2,side:'w'}],
+        [{type:'siege',count:3,interval:2.0,side:'n'},{type:'giant',count:5,interval:1.6,side:'w'},{type:'dragon',count:6,interval:1.2,side:'e'},{type:'goblin',count:20,interval:0.35,side:'s'}]
+      ]},
+    { name:'第10关 · 深渊终局', desc:'深渊巨像坐镇最终战，守住核心即可通关。', startGold:1050, coreHp:2400, diff:'困难',
+      waves:[
+        [{type:'brute',count:6,interval:1.1,side:'n'},{type:'balloon',count:4,interval:1.4,side:'e'},{type:'goblin',count:14,interval:0.45,side:'w'}],
+        [{type:'giant',count:3,interval:1.9,side:'n'},{type:'dragon',count:4,interval:1.4,side:'w'},{type:'wallbreaker',count:5,interval:1.0,side:'e'}],
+        [{type:'siege',count:2,interval:2.2,side:'n'},{type:'balloon',count:7,interval:1.2,side:'w'},{type:'dragon',count:4,interval:1.3,side:'e'}],
+        [{type:'giant',count:4,interval:1.7,side:'w'},{type:'dragon',count:5,interval:1.2,side:'n'},{type:'goblin',count:22,interval:0.35,side:'e'}],
+        [{type:'boss',count:1,interval:3.0,side:'n'},{type:'balloon',count:6,interval:1.2,side:'e'},{type:'dragon',count:4,interval:1.3,side:'w'}],
+        [{type:'siege',count:3,interval:2.0,side:'e'},{type:'giant',count:4,interval:1.7,side:'w'},{type:'dragon',count:6,interval:1.2,side:'n'}],
+        [{type:'boss',count:2,interval:2.6,side:'n'},{type:'giant',count:5,interval:1.5,side:'e'},{type:'dragon',count:6,interval:1.1,side:'w'},{type:'balloon',count:8,interval:1.0,side:'s'}]
+      ]},
+    { name:'自由沙盒 · 无尽模式', desc:'5000启动资金，无限随机波次，自由打造终极防线。', startGold:5000, coreHp:3000, diff:'沙盒', sandbox:true, waves:[] }
+  ];
+
+  // ================= 状态与相机 =================
+  const cam = { x: 12, z: 12, yaw: 0.62, pitch: 0.95, zoom: 33 };
+  let VW = 1, VH = 1, DPR = 1;
+  const state = {
+    levelIdx: -1, level: null, mode: 'menu',
+    gold: 0, coreHp: 0, coreMaxHp: 0,
+    waveIdx: 0, waveTime: 0, spawnQueue: [],
+    buildings: [], enemies: [], projectiles: [], particles: [], floats: [],
+    obstacles: [], grid: new Array(GRID * GRID).fill(null),
+    buildType: null, selected: null, moving: null,
+    hoverTile: null, mapVersion: 0, flowCache: {},
+    speed: 1, paused: false, time: 0, shake: 0, idSeq: 1
+  };
+
+  // ================= 尺寸与投影 =================
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    VW = window.innerWidth;
+    VH = window.innerHeight;
+    canvas.width = Math.floor(VW * DPR);
+    canvas.height = Math.floor(VH * DPR);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  function proj(x, y, z) {
+    const dyaw = cam.yaw;
+    const dx = x - cam.x, dz = z - cam.z;
+    const cy = Math.cos(dyaw), sy = Math.sin(dyaw);
+    const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const rx = dx * cy - dz * sy;
+    const rz = dx * sy + dz * cy;
+    const sx = VW * 0.5 + state.shakeX + rx * cam.zoom;
+    const sy2 = VH * 0.55 + state.shakeY + (rz * sp - y * cp) * cam.zoom;
+    return { x: sx, y: sy2, d: rz * cp + y * sp };
+  }
+
+  function screenToWorld(sx, sy) {
+    const cy = Math.cos(cam.yaw), syaw = Math.sin(cam.yaw);
+    const sp = Math.sin(cam.pitch);
+    const rx = (sx - VW * 0.5 - state.shakeX) / cam.zoom;
+    const rz = ((sy - VH * 0.55 - state.shakeY) / cam.zoom) / sp;
+    const dx = rx * cy + rz * syaw;
+    const dz = -rx * syaw + rz * cy;
+    return { x: dx + cam.x, z: dz + cam.z };
+  }
+
+  // ================= 3D 绘制辅助 =================
+  function poly(pts, fill, stroke, lw = 1) {
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+  }
+
+  function drawBox3D(cx, cz, y0, w, h, d, colTop, colA, colB) {
+    const x0 = cx - w / 2, x1 = cx + w / 2;
+    const z0 = cz - d / 2, z1 = cz + d / 2;
+    const y1 = y0 + h;
+    const p000 = proj(x0, y0, z0), p100 = proj(x1, y0, z0), p110 = proj(x1, y1, z0), p010 = proj(x0, y1, z0);
+    const p001 = proj(x0, y0, z1), p101 = proj(x1, y0, z1), p111 = proj(x1, y1, z1), p011 = proj(x0, y1, z1);
+    const syaw = Math.sin(cam.yaw), cyaw = Math.cos(cam.yaw);
+    const stroke = 'rgba(0,0,0,0.28)';
+    // X 方向可见面
+    if (syaw < 0) poly([p100, p101, p111, p110], colA, stroke);
+    else poly([p000, p001, p011, p010], colA, stroke);
+    // Z 方向可见面
+    if (cyaw > 0) poly([p000, p100, p110, p010], colB, stroke);
+    else poly([p001, p101, p111, p011], colB, stroke);
+    // 顶面
+    poly([p010, p110, p111, p011], colTop, 'rgba(255,255,255,0.12)');
+  }
+
+  function drawCyl3D(cx, cz, y0, r, h, seg, colSide, colTop, colSideDark) {
+    const tops = [], bots = [];
+    for (let i = 0; i < seg; i++) {
+      const a = (i / seg) * Math.PI * 2;
+      const px = cx + Math.cos(a) * r;
+      const pz = cz + Math.sin(a) * r;
+      bots.push(proj(px, y0, pz));
+      tops.push(proj(px, y0 + h, pz));
+    }
+    // 侧面按深度从后往前
+    const quads = [];
+    for (let i = 0; i < seg; i++) {
+      const j = (i + 1) % seg;
+      const depth = (proj(cx, y0 + h / 2, cz).d);
+      const a = (i / seg) * Math.PI * 2 + Math.PI / seg;
+      const faceDepth = Math.sin(a) * r;
+      quads.push({
+        d: faceDepth,
+        pts: [bots[i], bots[j], tops[j], tops[i]],
+        col: faceDepth > 0 ? colSide : (colSideDark || colSide)
+      });
+    }
+    quads.sort((a, b) => a.d - b.d);
+    quads.forEach(q => poly(q.pts, q.col, 'rgba(0,0,0,0.2)'));
+    poly(tops, colTop, 'rgba(255,255,255,0.16)');
+  }
+
+  function drawCone3D(cx, cz, y0, r, h, seg, col, colDark) {
+    const apex = proj(cx, y0 + h, cz);
+    const ring = [];
+    for (let i = 0; i < seg; i++) {
+      const a = (i / seg) * Math.PI * 2;
+      ring.push(proj(cx + Math.cos(a) * r, y0, cz + Math.sin(a) * r));
+    }
+    const tris = [];
+    for (let i = 0; i < seg; i++) {
+      const j = (i + 1) % seg;
+      const a = (i / seg) * Math.PI * 2 + Math.PI / seg;
+      tris.push({ d: Math.sin(a), pts: [ring[i], ring[j], apex], col: Math.sin(a) > 0 ? col : (colDark || col) });
+    }
+    tris.sort((a, b) => a.d - b.d);
+    tris.forEach(t => poly(t.pts, t.col, 'rgba(0,0,0,0.2)'));
+  }
+
+  function drawShadow(x, z, r, alpha = 0.3) {
+    const pts = [];
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      pts.push(proj(x + Math.cos(a) * r, 0, z + Math.sin(a) * r));
+    }
+    poly(pts, `rgba(0,0,0,${alpha})`);
+  }
+
+  // ================= 建筑3D模型 =================
+  function drawBuildingModel(b) {
+    const x = b.x, z = b.z, lv = b.level;
+    drawShadow(x, z, b.type === 'core' ? 1.35 : (b.trap ? 0.45 : 0.62), b.trap ? 0.22 : 0.32);
+    const glint = lv >= 3;
+
+    if (b.type === 'core') {
+      // 大本营 2x2
+      drawBox3D(x, z, 0, 1.86, 0.18, 1.86, '#9aa7a1', '#6f7c76', '#58645f');
+      drawBox3D(x, z, 0.18, 1.62, 0.95, 1.62, '#b9c4be', '#7d8a84', '#63706a');
+      // 砖纹
+      for (let i = -0.6; i <= 0.6; i += 0.4) {
+        const p1 = proj(x - 0.8, 0.65, z + i), p2 = proj(x + 0.8, 0.65, z + i);
+        ctx.strokeStyle = 'rgba(0,0,0,0.14)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+      }
+      // 木上层
+      drawBox3D(x, z, 1.13, 1.32, 0.68, 1.32, '#b98a52', '#8d6335', '#6f4c26');
+      // 屋顶
+      drawCone3D(x, z, 1.81, 1.15, 0.85, 8, '#c84b31', '#963522');
+      // 四角塔
+      [[-0.78, -0.78], [0.78, -0.78], [-0.78, 0.78], [0.78, 0.78]].forEach(([ox, oz]) => {
+        drawCyl3D(x + ox, z + oz, 0.18, 0.17, 1.45, 6, '#93a09a', '#b8c5bf', '#6c7873');
+        drawCone3D(x + ox, z + oz, 1.63, 0.24, 0.48, 6, '#d15a3c', '#9c3c26');
+      });
+      // 旗杆与旗
+      const poleTop = proj(x, 3.05, z);
+      const poleBase = proj(x, 2.3, z);
+      ctx.strokeStyle = '#d9c7a0'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(poleBase.x, poleBase.y); ctx.lineTo(poleTop.x, poleTop.y); ctx.stroke();
+      const wave = Math.sin(state.time * 4) * 5;
+      const fp1 = proj(x, 3.0, z), fp2 = proj(x + 0.45, 2.85, z + wave * 0.015), fp3 = proj(x + 0.4, 2.55, z + wave * 0.015), fp4 = proj(x, 2.65, z);
+      poly([fp1, fp2, fp3, fp4], '#d93b2b', '#ffd166', 1);
+      // 发光门窗
+      const wp1 = proj(x - 0.22, 0.35, z + 0.82), wp2 = proj(x + 0.22, 0.35, z + 0.82), wp3 = proj(x + 0.22, 0.85, z + 0.82), wp4 = proj(x - 0.22, 0.85, z + 0.82);
+      poly([wp1, wp2, wp3, wp4], 'rgba(255,214,120,0.9)', '#f5c542', 1.5);
+    } else if (b.type === 'wall') {
+      drawBox3D(x, z, 0, 0.92, 0.78, 0.92, '#98a5a0', '#778680', '#5c6b65');
+      // 城垛
+      for (let i = -0.3; i <= 0.3; i += 0.3) {
+        drawBox3D(x + i, z, 0.78, 0.18, 0.2, 0.9, '#a7b4ae', '#7d8c86', '#63726c');
+      }
+      // 砖缝
+      const p1 = proj(x - 0.46, 0.42, z), p2 = proj(x + 0.46, 0.42, z);
+      ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    } else if (b.type === 'cannon') {
+      drawCyl3D(x, z, 0, 0.46, 0.26, 10, '#7c8a85', '#9ba8a3', '#5c6964');
+      drawBox3D(x, z, 0.26, 0.42, 0.26, 0.52, '#8a6237', '#6d4b29', '#52361c');
+      // 轮子
+      drawCyl3D(x - 0.28, z, 0.16, 0.17, 0.08, 8, '#4b3b2b', '#6b5540', '#33261b');
+      drawCyl3D(x + 0.28, z, 0.16, 0.17, 0.08, 8, '#4b3b2b', '#6b5540', '#33261b');
+      // 炮管朝目标角度
+      const ang = b.angle || 0.6;
+      const yawOffset = ang + cam.yaw * 0; // 世界角度
+      const dx = Math.cos(ang), dz = Math.sin(ang);
+      const baseP = proj(x, 0.62, z);
+      const tipP = proj(x + dx * 0.78, 0.78, z + dz * 0.78);
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 11;
+      ctx.beginPath(); ctx.moveTo(baseP.x, baseP.y); ctx.lineTo(tipP.x, tipP.y); ctx.stroke();
+      ctx.strokeStyle = '#4b5563'; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(baseP.x, baseP.y); ctx.lineTo(tipP.x, tipP.y); ctx.stroke();
+      ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(baseP.x - 2, baseP.y - 2); ctx.lineTo(tipP.x - 2, tipP.y - 2); ctx.stroke();
+      // 炮口
+      ctx.fillStyle = '#111827';
+      ctx.beginPath(); ctx.arc(tipP.x, tipP.y, 6.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#6b7280'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.restore();
+    } else if (b.type === 'arrow') {
+      drawCyl3D(x, z, 0, 0.5, 0.22, 10, '#7c8a85', '#9ba8a3', '#5c6964');
+      drawCyl3D(x, z, 0.22, 0.26, 1.05, 8, '#9a7248', '#b98f60', '#75512e');
+      drawBox3D(x, z, 1.27, 0.88, 0.16, 0.88, '#b58a58', '#8b633a', '#6b4929');
+      // 城垛
+      [[-0.34, -0.34], [0.34, -0.34], [-0.34, 0.34], [0.34, 0.34]].forEach(([ox, oz]) => {
+        drawBox3D(x + ox, z + oz, 1.43, 0.18, 0.18, 0.18, '#c59a67', '#946b3f', '#6f4d2b');
+      });
+      // 弩/弓箭手
+      const ang = b.angle || 0.6;
+      const dx = Math.cos(ang), dz = Math.sin(ang);
+      const bp = proj(x, 1.95, z);
+      const tp = proj(x + dx * 0.55, 1.95, z + dz * 0.55);
+      ctx.strokeStyle = '#e5d5b0'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.moveTo(bp.x, bp.y); ctx.lineTo(tp.x, tp.y); ctx.stroke();
+      ctx.fillStyle = '#d93b2b';
+      ctx.beginPath(); ctx.arc(tp.x, tp.y, 4.5, 0, Math.PI * 2); ctx.fill();
+      // 旗
+      const poleB = proj(x, 1.43, z - 0.3), poleT = proj(x, 2.35, z - 0.3);
+      ctx.strokeStyle = '#d9c7a0'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(poleB.x, poleB.y); ctx.lineTo(poleT.x, poleT.y); ctx.stroke();
+      const wv = Math.sin(state.time * 5) * 4;
+      const f1 = proj(x, 2.32, z - 0.3), f2 = proj(x + 0.35, 2.2, z - 0.3 + wv * 0.01), f3 = proj(x + 0.32, 1.96, z - 0.3 + wv * 0.01), f4 = proj(x, 2.04, z - 0.3);
+      poly([f1, f2, f3, f4], '#3b82f6', '#bfdbfe', 1);
+    } else if (b.type === 'mortar') {
+      drawCyl3D(x, z, 0, 0.52, 0.38, 10, '#7c6b58', '#9a8770', '#5c4d3d');
+      // 沙袋环
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        drawBox3D(x + Math.cos(a) * 0.38, z + Math.sin(a) * 0.38, 0.38, 0.22, 0.16, 0.22, '#b9a27b', '#94805e', '#76654a');
+      }
+      // 短粗炮管朝上
+      const p1 = proj(x, 0.45, z), p2 = proj(x + 0.12, 1.35, z - 0.12);
+      ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 18; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+      ctx.strokeStyle = '#4b5563'; ctx.lineWidth = 12;
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+      ctx.fillStyle = '#111827';
+      ctx.beginPath(); ctx.ellipse(p2.x, p2.y, 8.5, 5.5, -0.6, 0, Math.PI * 2); ctx.fill();
+    } else if (b.type === 'airdef') {
+      drawCyl3D(x, z, 0, 0.5, 0.22, 10, '#64748b', '#94a3b8', '#475569');
+      // 金属架
+      drawBox3D(x, z, 0.22, 0.72, 0.55, 0.72, '#475569', '#334155', '#1e293b');
+      // 4个火箭管
+      for (let i = 0; i < 4; i++) {
+        const ox = (i % 2 ? 0.22 : -0.22), oz = (i < 2 ? 0.22 : -0.22);
+        const b1 = proj(x + ox, 0.75, z + oz);
+        const t1 = proj(x + ox, 1.55, z + oz);
+        ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(b1.x, b1.y); ctx.lineTo(t1.x, t1.y); ctx.stroke();
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath(); ctx.arc(t1.x, t1.y, 4, 0, Math.PI * 2); ctx.fill();
+      }
+      // 闪烁灯
+      if (Math.floor(state.time * 3) % 2 === 0) {
+        const lp = proj(x, 1.78, z);
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.arc(lp.x, lp.y, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(239,68,68,0.25)';
+        ctx.beginPath(); ctx.arc(lp.x, lp.y, 12, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (b.type === 'mage') {
+      drawCyl3D(x, z, 0, 0.5, 0.25, 8, '#4c1d95', '#6d28d9', '#2e1065');
+      drawCyl3D(x, z, 0.25, 0.32, 0.95, 6, '#581c87', '#7e22ce', '#3b0764');
+      // 发光符文球
+      const pulse = 1 + Math.sin(state.time * 4 + b.x) * 0.15;
+      const sp = proj(x, 1.58, z);
+      ctx.save();
+      ctx.shadowColor = '#c084fc'; ctx.shadowBlur = 18 * pulse;
+      ctx.fillStyle = '#e9d5ff';
+      ctx.beginPath(); ctx.arc(sp.x, sp.y, 8 * pulse, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#a855f7';
+      ctx.beginPath(); ctx.arc(sp.x, sp.y, 5 * pulse, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      // 环绕环
+      for (let i = 0; i < 2; i++) {
+        const a = state.time * 2 + i * Math.PI;
+        const ep = proj(x + Math.cos(a) * 0.55, 1.35 + Math.sin(state.time * 3 + i) * 0.15, z + Math.sin(a) * 0.55);
+        ctx.fillStyle = '#f0abfc';
+        ctx.beginPath(); ctx.arc(ep.x, ep.y, 3, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (b.type === 'garrison') {
+      drawBox3D(x, z, 0, 0.86, 0.52, 0.86, '#b98a52', '#8d6335', '#6f4c26');
+      drawCone3D(x, z, 0.52, 0.68, 0.52, 6, '#2563eb', '#1e3a8a');
+      // 两个守卫
+      for (let i = 0; i < 2; i++) {
+        const gx = x + (i === 0 ? -0.72 : 0.72), gz = z + (i === 0 ? 0.35 : -0.25);
+        drawShadow(gx, gz, 0.2, 0.25);
+        const gp = proj(gx, 0, gz);
+        ctx.save();
+        ctx.fillStyle = '#93c5fd';
+        ctx.beginPath(); ctx.ellipse(gp.x, gp.y - 12, 6, 8, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath(); ctx.arc(gp.x, gp.y - 24, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(gp.x + 4, gp.y - 14); ctx.lineTo(gp.x + 10, gp.y - 34); ctx.stroke();
+        ctx.restore();
+      }
+    } else if (b.trap) {
+      // 陷阱：地面标记
+      drawTrapVisual(b);
+    }
+    if (b.hp < b.maxHp * 0.5 && b.type !== 'wall' && b.type !== 'core') {
+      // 受损烟
+      if (Math.random() < 0.04) addParticle(b.x, 1.2, b.z, 0.1, 0.6, 0.1, 0.9, '#4b5563', 0.9);
+    }
+    if (glint) {
+      const gp = proj(x, 2.2, z);
+      ctx.fillStyle = '#ffd166';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('★'.repeat(Math.min(3, lv - 2)), gp.x, gp.y - 6);
+    }
+  }
+
+  function drawTrapVisual(b) {
+    if (b.triggered) return;
+    const col = b.type === 'bombTrap' ? '#ef4444' : b.type === 'springTrap' ? '#f59e0b' : b.type === 'frostTrap' ? '#38bdf8' : '#a78bfa';
+    const pts = [];
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      pts.push(proj(b.x + Math.cos(a) * 0.36, 0.03, b.z + Math.sin(a) * 0.36));
+    }
+    poly(pts, 'rgba(20,20,20,0.55)', col, 2);
+    const cp = proj(b.x, 0.1, b.z);
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(cp.x, cp.y, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#111';
+    ctx.font = '9px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(BUILDINGS[b.type].icon, cp.x, cp.y + 3);
+  }
+
+  // ================= 敌人绘制 =================
+  function drawEnemy(e) {
+    const def = e.def;
+    const flyY = e.flying ? (def.height || 2.3) + Math.sin(state.time * 3 + e.id) * 0.12 : 0;
+    const groundP = proj(e.x, 0, e.z);
+    // 阴影
+    drawShadow(e.x, e.z, (e.flying ? 0.5 : 0.34) * def.size, e.flying ? 0.2 : 0.34);
+
+    const bodyP = proj(e.x, flyY, e.z);
+    const sc = cam.zoom / 32 * def.size;
+    const bob = e.flying ? 0 : Math.abs(Math.sin(state.time * (5 + def.speed) + e.id)) * 3 * sc;
+    const sx = bodyP.x, sy = bodyP.y - bob;
+
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.scale(sc, sc);
+
+    const col = def.color;
+    const dark = 'rgba(0,0,0,0.42)';
+
+    if (e.flying) {
+      if (e.type === 'balloon') {
+        // 气球
+        ctx.fillStyle = '#b91c1c';
+        ctx.beginPath(); ctx.ellipse(0, -42, 17, 20, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fca5a5'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(0, -42, 17, 20, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-9, -26); ctx.lineTo(-5, -14); ctx.moveTo(9, -26); ctx.lineTo(5, -14); ctx.stroke();
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(-7, -14, 14, 10);
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath(); ctx.arc(0, -16, 3.5, 0, Math.PI * 2); ctx.fill();
+        if (Math.floor(state.time * 5) % 2 === 0) {
+          ctx.fillStyle = '#fde68a';
+          ctx.beginPath(); ctx.arc(0, -19, 1.8, 0, Math.PI * 2); ctx.fill();
+        }
+      } else {
+        // 飞龙
+        const flap = Math.sin(state.time * 10) * 7;
+        ctx.fillStyle = '#9f1239';
+        ctx.beginPath(); ctx.moveTo(-6, -24); ctx.lineTo(-30, -34 + flap); ctx.lineTo(-18, -14); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(6, -24); ctx.lineTo(30, -34 + flap); ctx.lineTo(18, -14); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.ellipse(0, -18, 11, 15, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath(); ctx.arc(0, -34, 8, 0, Math.PI * 2); ctx.fill();
+        // 眼睛/角
+        ctx.fillStyle = '#111';
+        ctx.beginPath(); ctx.arc(-3, -35, 1.8, 0, Math.PI * 2); ctx.arc(3, -35, 1.8, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-4, -40); ctx.lineTo(-8, -47); ctx.moveTo(4, -40); ctx.lineTo(8, -47); ctx.stroke();
+        // 火焰
+        const fp = proj(e.x + Math.cos(e.angle || 0) * 0.7, flyY - 0.4, e.z + Math.sin(e.angle || 0) * 0.7);
+        ctx.restore();
+        ctx.save();
+        ctx.fillStyle = 'rgba(251,146,60,0.85)';
+        ctx.beginPath(); ctx.arc(fp.x, fp.y, 6 + Math.sin(state.time * 20) * 2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        ctx.save(); ctx.translate(sx, sy); ctx.scale(sc, sc);
+      }
+    } else if (e.type === 'giant' || e.type === 'boss') {
+      // 巨人与Boss
+      const big = e.type === 'boss';
+      ctx.fillStyle = big ? '#4c1d95' : '#78350f';
+      ctx.beginPath(); ctx.ellipse(0, -20, 15, 17, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.ellipse(0, -22, 12, 14, 0, 0, Math.PI * 2); ctx.fill();
+      // 头
+      ctx.fillStyle = big ? '#a78bfa' : '#d6a66b';
+      ctx.beginPath(); ctx.arc(0, -39, 8.5, 0, Math.PI * 2); ctx.fill();
+      // 眼睛发光
+      ctx.fillStyle = big ? '#fde047' : '#ef4444';
+      ctx.beginPath(); ctx.arc(-3, -40, 1.8, 0, Math.PI * 2); ctx.arc(3, -40, 1.8, 0, Math.PI * 2); ctx.fill();
+      // 肩膀/角
+      if (big) {
+        ctx.strokeStyle = '#c4b5fd'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(-6, -46); ctx.lineTo(-12, -55); ctx.moveTo(6, -46); ctx.lineTo(12, -55); ctx.stroke();
+      }
+      // 大锤/武器
+      const swing = Math.sin(state.time * 6 + e.id) * 0.25;
+      ctx.save();
+      ctx.translate(12, -22); ctx.rotate(swing);
+      ctx.strokeStyle = '#7c4a22'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(0, 10); ctx.lineTo(4, -16); ctx.stroke();
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath(); ctx.roundRect(-4, -24, 16, 11, 3); ctx.fill();
+      ctx.restore();
+      // 腿
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(-9, -8, 6, 9); ctx.fillRect(3, -8, 6, 9);
+    } else if (e.type === 'siege') {
+      // 攻城车
+      ctx.fillStyle = '#5b4636';
+      ctx.beginPath(); ctx.roundRect(-16, -28, 32, 20, 5); ctx.fill();
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath(); ctx.roundRect(-18, -24, 8, 14, 2); ctx.fill();
+      // 轮子
+      ctx.fillStyle = '#1f2937';
+      ctx.beginPath(); ctx.arc(-10, -6, 6, 0, Math.PI * 2); ctx.arc(10, -6, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(-10, -6, 3, 0, Math.PI * 2); ctx.arc(10, -6, 3, 0, Math.PI * 2); ctx.stroke();
+      // 冲角
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath(); ctx.moveTo(14, -18); ctx.lineTo(28, -14); ctx.lineTo(14, -10); ctx.closePath(); ctx.fill();
+      // 旗帜
+      ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-8, -28); ctx.lineTo(-8, -44); ctx.stroke();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.moveTo(-8, -44); ctx.lineTo(4, -40); ctx.lineTo(-8, -35); ctx.closePath(); ctx.fill();
+    } else if (e.type === 'wallbreaker') {
+      // 野猪
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath(); ctx.ellipse(0, -17, 15, 10, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#92400e';
+      ctx.beginPath(); ctx.ellipse(11, -20, 7, 6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(13, -17); ctx.lineTo(20, -21); ctx.moveTo(13, -16); ctx.lineTo(20, -12); ctx.stroke();
+      // 尖刺
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath(); ctx.moveTo(-4, -27); ctx.lineTo(0, -35); ctx.lineTo(4, -27); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(-10, -8, 5, 8); ctx.fillRect(5, -8, 5, 8);
+    } else if (e.type === 'brute') {
+      // 盾卫
+      ctx.fillStyle = '#1e3a5f';
+      ctx.beginPath(); ctx.roundRect(-10, -28, 20, 20, 5); ctx.fill();
+      ctx.fillStyle = '#d6a66b';
+      ctx.beginPath(); ctx.arc(0, -34, 7.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath(); ctx.arc(0, -36, 8, Math.PI, Math.PI * 2); ctx.fill();
+      // 盾
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath(); ctx.roundRect(-19, -29, 8, 19, 3); ctx.fill();
+      ctx.strokeStyle = '#60a5fa'; ctx.lineWidth = 1.5; ctx.stroke();
+      // 剑
+      ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(12, -20); ctx.lineTo(20, -34); ctx.stroke();
+      ctx.fillStyle = '#334155'; ctx.fillRect(-8, -8, 6, 8); ctx.fillRect(2, -8, 6, 8);
+    } else if (e.type === 'goblin') {
+      // 哥布林
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.ellipse(0, -14, 8, 10, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#86efac';
+      ctx.beginPath(); ctx.arc(0, -24, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#111';
+      ctx.beginPath(); ctx.arc(-2, -25, 1.4, 0, Math.PI * 2); ctx.arc(2, -25, 1.4, 0, Math.PI * 2); ctx.fill();
+      // 匕首
+      ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(7, -14); ctx.lineTo(14, -22); ctx.stroke();
+      ctx.fillStyle = '#14532d'; ctx.fillRect(-6, -5, 4, 5); ctx.fillRect(2, -5, 4, 5);
+    } else {
+      // 野蛮步兵
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.ellipse(0, -16, 9, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fcd34d';
+      ctx.beginPath(); ctx.arc(0, -28, 6.5, 0, Math.PI * 2); ctx.fill();
+      // 头盔角
+      ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-5, -31); ctx.lineTo(-9, -37); ctx.moveTo(5, -31); ctx.lineTo(9, -37); ctx.stroke();
+      // 斧
+      ctx.strokeStyle = '#92400e'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(8, -16); ctx.lineTo(16, -26); ctx.stroke();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.beginPath(); ctx.moveTo(14, -28); ctx.lineTo(22, -25); ctx.lineTo(15, -21); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#78350f'; ctx.fillRect(-6, -5, 4.5, 5); ctx.fillRect(1.5, -5, 4.5, 5);
+    }
+
+    // 减速特效
+    if (e.slowUntil > state.time) {
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = '#7dd3fc';
+      ctx.beginPath(); ctx.arc(0, -18, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.restore();
+
+    // 血条（屏幕空间）
+    const hbW = 30 * Math.min(1.7, def.size);
+    const hbX = bodyP.x - hbW / 2;
+    const hbY = bodyP.y - (e.flying ? 62 : 46) * sc - 6;
+    ctx.fillStyle = 'rgba(0,0,0,0.72)';
+    ctx.fillRect(hbX, hbY, hbW, 5);
+    const ratio = Math.max(0, Math.min(1, e.hp / e.maxHp));
+    ctx.fillStyle = e.team === 'boss' ? '#a855f7' : (e.flying ? '#f87171' : '#ef4444');
+    ctx.fillRect(hbX, hbY, hbW * ratio, 5);
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1;
+    ctx.strokeRect(hbX, hbY, hbW, 5);
+  }
+
+  // ================= 网格与建筑管理 =================
+  const tileIdx = (gx, gz) => gz * GRID + gx;
+
+  function placeBuildingOnGrid(b) {
+    for (let dz = 0; dz < b.h; dz++)
+      for (let dx = 0; dx < b.w; dx++)
+        state.grid[tileIdx(b.gx + dx, b.gz + dz)] = b;
+  }
+
+  function removeBuildingFromGrid(b) {
+    for (let dz = 0; dz < b.h; dz++)
+      for (let dx = 0; dx < b.w; dx++) {
+        const idx = tileIdx(b.gx + dx, b.gz + dz);
+        if (state.grid[idx] === b) state.grid[idx] = null;
+      }
+  }
+
+  function addBuilding(typeKey, gx, gz, level = 1, isCore = false) {
+    const def = BUILDINGS[typeKey];
+    const w = isCore ? 2 : 1, h = isCore ? 2 : 1;
+    const mulHp = Math.pow(1.28, level - 1);
+    const maxHp = Math.round((isCore ? (state.level ? state.level.coreHp : 1600) : def.hp) * (isCore ? 1 : mulHp));
+    const b = {
+      id: state.idSeq++,
+      type: typeKey, def,
+      gx, gz, w, h,
+      x: gx + w / 2, z: gz + h / 2,
+      radius: isCore ? 1.05 : 0.48,
+      level, maxLevel: def.maxLv || 1,
+      hp: maxHp, maxHp,
+      cd: 0,
+      angle: 0.7,
+      invested: def.cost || 0,
+      triggered: false,
+      isCore, isTrap: !!def.trap
+    };
+    placeBuildingOnGrid(b);
+    state.buildings.push(b);
+    state.mapVersion++;
+    return b;
+  }
+
+  function removeBuilding(b, refund = true) {
+    if (!b) return;
+    removeBuildingFromGrid(b);
+    b.dead = true;
+    state.buildings = state.buildings.filter(x => x !== b);
+    if (state.selected === b) { state.selected = null; renderInfoPanel(); }
+    if (refund && !b.isCore) {
+      const val = Math.round(b.invested * 0.7);
+      state.gold += val;
+      if (val > 0) toast(`出售返还 ${val} 金币`);
+    }
+    state.mapVersion++;
+    if (b.isCore) {
+      state.coreHp = 0;
+      defeatLevel();
+    }
+  }
+
+  function buildingDamage(b, dmg) {
+    if (!b || b.dead) return;
+    b.hp -= dmg;
+    if (b.hp <= 0) {
+      b.hp = 0;
+      if (b.isCore) {
+        state.coreHp = 0;
+        addExplosion(b.x, b.z, '#f97316', 26);
+        defeatLevel();
+      } else if (b.isTrap) {
+        b.triggered = true;
+        removeBuildingFromGrid(b);
+        b.dead = true;
+        state.buildings = state.buildings.filter(x => x !== b);
+        if (state.selected === b) { state.selected = null; renderInfoPanel(); }
+        state.mapVersion++;
+      } else {
+        addExplosion(b.x, b.z, '#9ca3af', 16);
+        removeBuilding(b, false);
+        toast(`${b.def.name} 被摧毁！`);
+      }
+    } else {
+      if (b.isCore) state.coreHp = Math.max(0, Math.round(state.coreHp));
+    }
+  }
+
+  // ================= 粒子与特效 =================
+  function addParticle(x, y, z, vx, vy, vz, life, color, size = 1, grav = 1) {
+    state.particles.push({ x, y, z, vx, vy, vz, life, maxLife: life, color, size, grav });
+    if (state.particles.length > 420) state.particles.shift();
+  }
+
+  function addExplosion(x, z, color = '#f97316', count = 16) {
+    state.shake = Math.max(state.shake, 5);
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 0.6 + Math.random() * 2.2;
+      addParticle(x, 0.3 + Math.random() * 0.5, z,
+        Math.cos(a) * sp, 1.2 + Math.random() * 2.4, Math.sin(a) * sp,
+        0.35 + Math.random() * 0.35,
+        i % 3 === 0 ? '#fde68a' : (i % 3 === 1 ? color : '#7f1d1d'),
+        1.2 + Math.random() * 1.4);
+    }
+    state.projectiles.push({
+      kind: 'ring', x, z, y: 0.1, age: 0, life: 0.32, radius: 0.4, maxRadius: 2.2,
+      color
+    });
+  }
+
+  function addFloatText(x, y, z, text, color = '#fff', size = 12) {
+    state.floats.push({ x, y, z, text, color, size, life: 0.9, maxLife: 0.9 });
+  }
+
+  function toast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(() => t.classList.remove('show'), 1600);
+  }
+
+  // ================= 流场寻路 =================
+  class MinHeap {
+    constructor() { this.a = []; }
+    push(item) {
+      const a = this.a; a.push(item);
+      let i = a.length - 1;
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (a[p].d <= a[i].d) break;
+        [a[p], a[i]] = [a[i], a[p]]; i = p;
+      }
+    }
+    pop() {
+      const a = this.a;
+      const top = a[0], last = a.pop();
+      if (a.length) {
+        a[0] = last; let i = 0;
+        while (true) {
+          let l = i * 2 + 1, r = l + 1, m = i;
+          if (l < a.length && a[l].d < a[m].d) m = l;
+          if (r < a.length && a[r].d < a[m].d) m = r;
+          if (m === i) break;
+          [a[m], a[i]] = [a[i], a[m]]; i = m;
+        }
+      }
+      return top;
+    }
+    get size() { return this.a.length; }
+  }
+
+  function enterCost(gx, gz, target) {
+    if (gx < 0 || gz < 0 || gx >= GRID || gz >= GRID) return Infinity;
+    const cell = state.grid[tileIdx(gx, gz)];
+    if (!cell) return 1;
+    if (cell === target) return 0;
+    if (cell.isObstacle) return Infinity;
+    if (cell.isTrap) return 1;
+    if (cell.type === 'wall') return 14;
+    return 9;
+  }
+
+  function computeFlowField(target) {
+    const key = target.id + ':' + state.mapVersion;
+    if (state.flowCache[key]) return state.flowCache[key];
+    const dist = new Float32Array(GRID * GRID).fill(Infinity);
+    const heap = new MinHeap();
+    // 目标占用的所有格子为0
+    for (let dz = 0; dz < target.h; dz++) {
+      for (let dx = 0; dx < target.w; dx++) {
+        const gx = target.gx + dx, gz = target.gz + dz;
+        if (gx >= 0 && gz >= 0 && gx < GRID && gz < GRID) {
+          const idx = tileIdx(gx, gz);
+          dist[idx] = 0;
+          heap.push({ gx, gz, d: 0 });
+        }
+      }
+    }
+    const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+    while (heap.size) {
+      const cur = heap.pop();
+      const curIdx = tileIdx(cur.gx, cur.gz);
+      if (cur.d > dist[curIdx] + 1e-6) continue;
+      for (const [ddx, ddz] of dirs) {
+        const nx = cur.gx + ddx, nz = cur.gz + ddz;
+        if (nx < 0 || nz < 0 || nx >= GRID || nz >= GRID) continue;
+        const c = enterCost(cur.gx, cur.gz, target);
+        if (!isFinite(c)) continue;
+        const nd = cur.d + c;
+        const nIdx = tileIdx(nx, nz);
+        if (nd < dist[nIdx]) {
+          dist[nIdx] = nd;
+          heap.push({ gx: nx, gz: nz, d: nd });
+        }
+      }
+    }
+    state.flowCache[key] = dist;
+    // 清理旧版本缓存
+    if (Object.keys(state.flowCache).length > 80) {
+      for (const k in state.flowCache) {
+        if (!k.endsWith(':' + state.mapVersion)) delete state.flowCache[k];
+      }
+    }
+    return dist;
+  }
+
+  // ================= 敌人目标与移动 =================
+  function pickEnemyTarget(e) {
+    const aliveB = state.buildings.filter(b => !b.dead && !b.isTrap);
+    if (!aliveB.length) return null;
+    const core = aliveB.find(b => b.isCore);
+    const pref = e.def.pref;
+    const nonWall = aliveB.filter(b => b.type !== 'wall');
+    const defenses = aliveB.filter(b => b.def.category === 'def');
+    const walls = aliveB.filter(b => b.type === 'wall');
+
+    if (pref === 'wall' && walls.length) {
+      walls.sort((a, b) => dist2(e, a) - dist2(e, b));
+      return walls[0];
+    }
+    if (pref === 'core' && core) return core;
+    if (pref === 'defense' && defenses.length) {
+      defenses.sort((a, b) => dist2(e, a) - dist2(e, b));
+      return defenses[0];
+    }
+    if (pref === 'nearest' || pref === 'any') {
+      const pool = pref === 'nearest' ? nonWall : aliveB;
+      const list = pool.length ? pool : aliveB;
+      list.sort((a, b) => dist2(e, a) - dist2(e, b));
+      return list[0];
+    }
+    return core || aliveB[0];
+  }
+
+  function dist2(a, b) {
+    return (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
+  }
+  function dist(a, b) {
+    return Math.hypot(a.x - b.x, a.z - b.z);
+  }
+
+  function createEnemy(typeKey, side) {
+    const def = ENEMIES[typeKey];
+    let x, z;
+    const edge = 0.7;
+    const pickSide = side === 'all' || !side
+      ? ['n','s','e','w'][Math.floor(Math.random() * 4)]
+      : side;
+    if (pickSide === 'n') { x = 3 + Math.random() * 18; z = edge; }
+    else if (pickSide === 's') { x = 3 + Math.random() * 18; z = GRID - edge; }
+    else if (pickSide === 'w') { x = edge; z = 3 + Math.random() * 18; }
+    else if (pickSide === 'e') { x = GRID - edge; z = 3 + Math.random() * 18; }
+    else {
+      x = 3 + Math.random() * 18;
+      z = Math.random() < 0.5 ? edge : GRID - edge;
+    }
+
+    const e = {
+      id: state.idSeq++,
+      type: typeKey, def,
+      x, z, y: 0,
+      hp: def.hp, maxHp: def.hp,
+      cd: 0, angle: 0,
+      speed: def.speed,
+      flying: !!def.flying,
+      target: null,
+      repathTimer: 0,
+      slowUntil: 0, slowFactor: 1,
+      alive: true,
+      anim: Math.random() * 10
+    };
+    state.enemies.push(e);
+    return e;
+  }
+
+  // ================= 建筑攻击 =================
+  function findBuildingTarget(b) {
+    const def = b.def;
+    if (!def.range) return null;
+    const lvlMul = Math.pow(1.24, b.level - 1);
+    const range = def.range * (1 + (b.level - 1) * 0.035);
+    const minR = def.minRange || 0;
+    const candidates = [];
+    for (const e of state.enemies) {
+      if (!e.alive) continue;
+      const d = Math.hypot(e.x - b.x, e.z - b.z);
+      if (d > range + 0.35) continue;
+      if (def.target === 'ground' && e.flying) continue;
+      if (def.target === 'air' && !e.flying) continue;
+      if (d < minR) continue;
+      candidates.push({ e, d });
+    }
+    if (!candidates.length) return null;
+
+    if (def.pref === 'weakest') {
+      candidates.sort((a, b2) => a.e.hp - b2.e.hp);
+      return candidates[0].e;
+    }
+    if (def.pref === 'cluster') {
+      candidates.forEach(c => {
+        let cnt = 0;
+        for (const o of state.enemies) {
+          if (o.alive && Math.hypot(o.x - c.e.x, o.z - c.e.z) <= 1.8) cnt++;
+        }
+        c.score = cnt;
+      });
+      candidates.sort((a, b2) => b2.score - a.score || a.d - b2.d);
+      return candidates[0].e;
+    }
+    candidates.sort((a, b2) => a.d - b2.d);
+    return candidates[0].e;
+  }
+
+  function fireBuilding(b, target) {
+    const def = b.def;
+    const lvlMul = Math.pow(1.24, b.level - 1);
+    const dmg = def.dmg * lvlMul;
+    const startY = b.type === 'arrow' ? 2.0 : b.type === 'cannon' ? 0.7 : b.type === 'mortar' ? 1.3 : b.type === 'airdef' ? 1.5 : b.type === 'mage' ? 1.6 : 0.7;
+    b.angle = Math.atan2(target.z - b.z, target.x - b.x);
+
+    if (b.type === 'cannon') {
+      state.projectiles.push({
+        kind: 'cannonball', x: b.x, y: startY, z: b.z,
+        sx: b.x, sz: b.z, tx: target.x, tz: target.z, ty: 0.5,
+        target, source: b, dmg, splash: 0.55, color: '#fbbf24',
+        age: 0, dur: 0.26
+      });
+      addParticle(b.x + Math.cos(b.angle) * 0.7, 0.8, b.z + Math.sin(b.angle) * 0.7, 0, 0.4, 0, 0.2, '#fde68a', 1.5);
+    } else if (b.type === 'arrow') {
+      state.projectiles.push({
+        kind: 'arrow', x: b.x, y: startY, z: b.z,
+        target, source: b, dmg, color: '#e0f2fe',
+        speed: 11, age: 0, dur: 1.5
+      });
+    } else if (b.type === 'mortar') {
+      const lead = 0.75;
+      const tx = target.x + (target.vx || 0) * lead * 0.2;
+      const tz = target.z + (target.vz || 0) * lead * 0.2;
+      state.projectiles.push({
+        kind: 'mortar', x: b.x, y: startY, z: b.z,
+        sx: b.x, sz: b.z, tx, tz, ty: 0.2,
+        dmg, splash: def.splash || 1.5, color: '#f97316',
+        age: 0, dur: 0.85
+      });
+    } else if (b.type === 'airdef') {
+      state.projectiles.push({
+        kind: 'rocket', x: b.x, y: startY, z: b.z,
+        target, source: b, dmg, color: '#ef4444',
+        speed: 14, age: 0, dur: 1.2
+      });
+    } else if (b.type === 'mage') {
+      state.projectiles.push({
+        kind: 'bolt', x: b.x, y: startY, z: b.z,
+        target, source: b, dmg, color: '#c084fc',
+        speed: 13, age: 0, dur: 1.0, chain: def.chain || 2
+      });
+    } else if (b.type === 'garrison') {
+      // 近战斩击
+      const d = Math.hypot(target.x - b.x, target.z - b.z);
+      if (d <= def.range * (1 + (b.level - 1) * 0.035) + 0.4) {
+        damageEnemy(target, dmg);
+        state.projectiles.push({
+          kind: 'slash', x: (b.x + target.x) / 2, y: 0.8, z: (b.z + target.z) / 2,
+          age: 0, life: 0.2, maxLife: 0.2, color: '#bfdbfe', angle: b.angle
+        });
+      }
+    }
+    b.cd = def.cd / Math.pow(0.97, b.level - 1);
+  }
+
+  function damageEnemy(e, dmg) {
+    if (!e || !e.alive) return;
+    e.hp -= dmg;
+    addFloatText(e.x, 1.2, e.z, `-${Math.round(dmg)}`, '#fca5a5', 11);
+    if (e.hp <= 0) {
+      e.alive = false;
+      state.gold += e.def.reward;
+      addExplosion(e.x, e.z, '#ef4444', 12);
+      addFloatText(e.x, 1.5, e.z, `+${e.def.reward}`, '#ffd166', 12);
+      updateHUD();
+    }
+  }
+
+  function applySplashToEnemies(x, z, radius, dmg, exclude = null) {
+    for (const e of state.enemies) {
+      if (!e.alive || e === exclude) continue;
+      const d = Math.hypot(e.x - x, e.z - z);
+      if (d <= radius + 0.3) {
+        const falloff = Math.max(0.45, 1 - d / (radius + 1));
+        damageEnemy(e, dmg * falloff);
+      }
+    }
+  }
+
+  function applySplashToBuildings(x, z, radius, dmg, sourceEnemy) {
+    for (const b of state.buildings.slice()) {
+      if (b.dead || b.isTrap) continue;
+      const d = Math.hypot(b.x - x, b.z - z);
+      if (d <= radius + (b.w > 1 ? 0.8 : 0.4)) {
+        buildingDamage(b, dmg * 0.85);
+      }
+    }
+  }
+
+  // ================= 弹道更新 =================
+  function updateProjectiles(dt) {
+    const kept = [];
+    for (const pr of state.projectiles) {
+      if (pr.kind === 'ring' || pr.kind === 'slash') {
+        pr.age += dt;
+        if (pr.age < (pr.life || 0.3)) kept.push(pr);
+        continue;
+      }
+      if (pr.kind === 'arrow' || pr.kind === 'rocket' || pr.kind === 'bolt') {
+        if (!pr.target || !pr.target.alive) {
+          // 追踪弹目标死亡，继续飞一小会
+          pr.age += dt;
+          if (pr.age < 0.2) kept.push(pr);
+          continue;
+        }
+        const dx = pr.target.x - pr.x;
+        const dz = pr.target.z - pr.z;
+        const dy = (pr.kind === 'rocket' ? (pr.target.def.height || 2.3) : 0.7) - pr.y;
+        const d = Math.hypot(dx, dz, dy) || 0.001;
+        const step = pr.speed * dt;
+        if (d <= step + 0.2) {
+          damageEnemy(pr.target, pr.dmg);
+          if (pr.kind === 'bolt' && pr.chain) {
+            // 连锁闪电
+            let chainTargets = state.enemies.filter(e => e.alive && e !== pr.target).sort((a, b) => dist2(a, pr.target) - dist2(b, pr.target)).slice(0, pr.chain);
+            chainTargets.forEach((ct, idx) => {
+              if (dist(ct, pr.target) <= 2.6) {
+                damageEnemy(ct, pr.dmg * 0.6);
+                state.projectiles.push({
+                  kind: 'bolt', x: pr.target.x, y: 0.9, z: pr.target.z,
+                  target: ct, source: pr.source, dmg: 0, color: '#e9d5ff',
+                  speed: 12, age: 0, dur: 0.3, chain: 0
+                });
+              }
+            });
+          }
+          addExplosion(pr.target.x, pr.target.z, pr.color, 6);
+        } else {
+          pr.x += dx / d * step;
+          pr.y += dy / d * step;
+          pr.z += dz / d * step;
+          kept.push(pr);
+        }
+        continue;
+      }
+      if (pr.kind === 'cannonball' || pr.kind === 'mortar') {
+        pr.age += dt;
+        const k = Math.min(1, pr.age / pr.dur);
+        const arc = pr.kind === 'mortar' ? 4.2 : 0.9;
+        pr.x = pr.sx + (pr.tx - pr.sx) * k;
+        pr.z = pr.sz + (pr.tz - pr.sz) * k;
+        pr.y = (pr.ty || 0.2) + Math.sin(k * Math.PI) * arc;
+        if (k >= 1) {
+          if (pr.kind === 'mortar') {
+            addExplosion(pr.tx, pr.tz, '#f97316', 20);
+            applySplashToEnemies(pr.tx, pr.tz, pr.splash || 1.5, pr.dmg);
+          } else if (pr.target && pr.target.alive) {
+            damageEnemy(pr.target, pr.dmg);
+            if (pr.splash) applySplashToEnemies(pr.tx, pr.tz, pr.splash, pr.dmg * 0.5, pr.target);
+            addExplosion(pr.target.x, pr.target.z, '#fbbf24', 6);
+          }
+        } else {
+          kept.push(pr);
+        }
+      }
+    }
+    state.projectiles = kept;
+  }
+
+  // ================= 陷阱触发 =================
+  function updateTraps() {
+    for (const b of state.buildings.slice()) {
+      if (!b.isTrap || b.triggered) continue;
+      const def = b.def;
+      for (const e of state.enemies) {
+        if (!e.alive) continue;
+        if (def.airOnly && !e.flying) continue;
+        if (!def.airOnly && e.flying && b.type !== 'bombTrap') continue;
+        const d = Math.hypot(e.x - b.x, e.z - b.z);
+        if (d <= 0.7) {
+          b.triggered = true;
+          // 触发
+          addExplosion(b.x, b.z, b.type === 'frostTrap' ? '#38bdf8' : b.type === 'airTrap' ? '#a78bfa' : '#f97316', 18);
+          const radius = def.splash || 1.8;
+          for (const t of state.enemies) {
+            if (!t.alive) continue;
+            if (def.airOnly && !t.flying) continue;
+            if (t.flying && !def.airOnly && b.type !== 'bombTrap' && b.type !== 'airTrap') continue;
+            const dd = Math.hypot(t.x - b.x, t.z - b.z);
+            if (dd <= radius + 0.4) {
+              damageEnemy(t, def.dmg);
+              if (def.slow) {
+                t.slowUntil = state.time + def.slowTime;
+                t.slowFactor = def.slow;
+              }
+              if (def.knock && !t.flying) {
+                const ang = Math.atan2(t.z - b.z, t.x - b.x);
+                t.x += Math.cos(ang) * def.knock * 0.5;
+                t.z += Math.sin(ang) * def.knock * 0.5;
+              }
+            }
+          }
+          removeBuildingFromGrid(b);
+          b.dead = true;
+          state.buildings = state.buildings.filter(x => x !== b);
+          if (state.selected === b) { state.selected = null; renderInfoPanel(); }
+          state.mapVersion++;
+          break;
+        }
+      }
+    }
+  }
+
+  // ================= 敌人攻击建筑 =================
+  function enemyAttackBuilding(e, b) {
+    const def = e.def;
+    let dmg = def.dmg;
+    if (b.type === 'wall' && def.wallBonus) dmg *= def.wallBonus;
+    buildingDamage(b, dmg);
+    addExplosion(b.x, b.z, '#ef4444', 3);
+    // 溅射
+    if (def.splash) {
+      applySplashToBuildings(b.x, b.z, def.splash, def.dmg * 0.55, e);
+    }
+    e.cd = def.cd;
+  }
+
+  // ================= 波次与关卡 =================
+  function startLevel(idx) {
+    state.levelIdx = idx;
+    state.level = LEVELS[idx];
+    state.mode = 'build';
+    state.gold = state.level.startGold;
+    state.coreMaxHp = state.level.coreHp;
+    state.coreHp = state.level.coreHp;
+    state.waveIdx = 0;
+    state.waveTime = 0;
+    state.spawnQueue = [];
+    state.buildings = [];
+    state.enemies = [];
+    state.projectiles = [];
+    state.particles = [];
+    state.floats = [];
+    state.obstacles = [];
+    state.grid.fill(null);
+    state.flowCache = {};
+    state.mapVersion++;
+    state.buildType = null;
+    state.selected = null;
+    state.moving = null;
+    state.speed = 1;
+    state.paused = false;
+    state.time = 0;
+
+    // 核心
+    addBuilding('core', 11, 11, 1, true);
+    state.coreHp = state.level.coreHp;
+
+    // 障碍物（岩石/树）按关卡种子
+    generateObstacles(idx);
+
+    cam.x = 12; cam.z = 12;
+    cam.yaw = 0.62; cam.pitch = 0.95; cam.zoom = 33;
+
+    document.getElementById('modal-layer').classList.add('hidden');
+    updateHUD();
+    renderBuildButtons();
+    renderInfoPanel();
+    buildFlowCacheAll();
+    toast(`已进入 ${state.level.name}`);
+  }
+
+  function generateObstacles(seed) {
+    let s = seed * 9301 + 49297;
+    function rnd() { s = (s * 9301 + 49297) % 233280; return s / 233280; }
+    const count = 3 + (seed % 4);
+    for (let i = 0; i < count; i++) {
+      for (let tries = 0; tries < 20; tries++) {
+        const gx = MIN_BUILD + Math.floor(rnd() * (MAX_BUILD - MIN_BUILD + 1));
+        const gz = MIN_BUILD + Math.floor(rnd() * (MAX_BUILD - MIN_BUILD + 1));
+        // 避开核心区
+        if (gx >= 9 && gx <= 14 && gz >= 9 && gz <= 14) continue;
+        if (state.grid[tileIdx(gx, gz)]) continue;
+        const obs = { isObstacle: true, x: gx + 0.5, z: gz + 0.5, gx, gz, seed: rnd() };
+        state.grid[tileIdx(gx, gz)] = obs;
+        state.obstacles.push(obs);
+        break;
+      }
+    }
+  }
+
+  function buildFlowCacheAll() {
+    state.flowCache = {};
+    for (const b of state.buildings) {
+      if (b.isTrap || b.dead) continue;
+      computeFlowField(b);
+    }
+  }
+
+  function startWave() {
+    if (state.mode !== 'build') return;
+    const lvl = state.level;
+    let groups;
+    if (lvl.sandbox) {
+      groups = generateSandboxWave(state.waveIdx);
+    } else {
+      groups = lvl.waves[state.waveIdx];
+    }
+    if (!groups) return;
+
+    state.spawnQueue = [];
+    groups.forEach(g => {
+      const delay = g.delay || 0.6;
+      for (let i = 0; i < g.count; i++) {
+        state.spawnQueue.push({ t: delay + i * g.interval, type: g.type, side: g.side });
+      }
+    });
+    state.spawnQueue.sort((a, b) => a.t - b.t);
+    state.waveTime = 0;
+    state.mode = 'battle';
+    state.buildType = null;
+    state.selected = null;
+    state.moving = null;
+    renderInfoPanel();
+    renderBuildButtons();
+    buildFlowCacheAll();
+    updateHUD();
+    toast(`第 ${state.waveIdx + 1} 波来袭！`);
+  }
+
+  function generateSandboxWave(n) {
+    const pool = ['raider','goblin','brute','wallbreaker','giant','balloon','dragon','siege'];
+    const sides = ['n','s','e','w'];
+    const groups = [];
+    const groupCount = Math.min(5, 1 + Math.floor(n / 2));
+    for (let i = 0; i < groupCount; i++) {
+      const maxIdx = Math.min(pool.length, 2 + Math.floor(n / 2));
+      const t = pool[Math.floor(Math.random() * maxIdx)];
+      groups.push({
+        type: t,
+        count: Math.min(20, 4 + Math.floor(n * 1.2)),
+        interval: Math.max(0.4, 1.0 - n * 0.015),
+        side: sides[Math.floor(Math.random() * 4)]
+      });
+    }
+    if (n > 0 && n % 5 === 0) {
+      groups.push({ type: 'boss', count: 1 + Math.floor(n / 6), interval: 2.2, side: 'n' });
+    }
+    return groups;
+  }
+
+  function waveCleared() {
+    const lvl = state.level;
+    const reward = lvl.sandbox ? 650 : Math.round(140 + state.waveIdx * 35 + state.levelIdx * 25);
+    state.gold += reward;
+    state.waveIdx++;
+    if (!lvl.sandbox && state.waveIdx >= lvl.waves.length) {
+      victoryLevel();
+      return;
+    }
+    state.mode = 'build';
+    updateHUD();
+    buildFlowCacheAll();
+    renderBuildButtons();
+    toast(`第 ${state.waveIdx} 波击退！奖励 ${reward} 金币`);
+  }
+
+  function victoryLevel() {
+    state.mode = 'victory';
+    showResultModal(true);
+  }
+  function defeatLevel() {
+    if (state.mode === 'defeat' || state.mode === 'victory') return;
+    state.mode = 'defeat';
+    showResultModal(false);
+  }
+
+  // ================= 更新循环 =================
+  function updateEnemies(dt) {
+    const aliveBuildings = state.buildings.filter(b => !b.dead && !b.isTrap);
+
+    for (const e of state.enemies) {
+      if (!e.alive) continue;
+      e.anim += dt;
+      // 减速
+      let speedMul = 1;
+      if (e.slowUntil > state.time) speedMul = e.slowFactor;
+      const speed = e.def.speed * speedMul;
+
+      // 重新评估目标
+      if (!e.target || e.target.dead || !e.target.isCore && false) {
+        e.target = pickEnemyTarget(e);
+        e.repathTimer = 0;
+      }
+      if (!e.target || e.target.dead) {
+        e.target = pickEnemyTarget(e);
+      }
+      if (!e.target) continue;
+
+      e.repathTimer -= dt;
+      if (e.repathTimer <= 0) {
+        e.repathTimer = 1.2;
+        // 偶尔检查更优目标
+        if (e.def.pref === 'nearest' || e.def.pref === 'any' || e.def.pref === 'defense') {
+          e.target = pickEnemyTarget(e);
+        }
+      }
+
+      const dTarget = dist(e, e.target);
+
+      // 攻击范围判断
+      const reach = e.def.range + (e.target.w > 1 ? 0.85 : 0.45);
+      e.cd -= dt;
+
+      if (e.flying) {
+        // 飞行直线
+        if (dTarget <= reach) {
+          if (e.cd <= 0) {
+            enemyAttackBuilding(e, e.target);
+            e.angle = Math.atan2(e.target.z - e.z, e.target.x - e.x);
+          }
+        } else {
+          const ang = Math.atan2(e.target.z - e.z, e.target.x - e.x);
+          e.angle = ang;
+          e.vx = Math.cos(ang) * speed;
+          e.vz = Math.sin(ang) * speed;
+          e.x += e.vx * dt;
+          e.z += e.vz * dt;
+        }
+        continue;
+      }
+
+      // 地面流场寻路
+      const field = computeFlowField(e.target);
+      const cgx = Math.max(0, Math.min(GRID - 1, Math.floor(e.x)));
+      const cgz = Math.max(0, Math.min(GRID - 1, Math.floor(e.z)));
+
+      // 如果已经接近目标，直接攻击
+      if (dTarget <= reach) {
+        if (e.cd <= 0) {
+          enemyAttackBuilding(e, e.target);
+          e.angle = Math.atan2(e.target.z - e.z, e.target.x - e.x);
+        }
+        continue;
+      }
+
+      // 选下一个格子
+      let bestScore = Infinity, nextGx = cgx, nextGz = cgz;
+      const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+      for (const [dx, dz] of dirs) {
+        const nx = cgx + dx, nz = cgz + dz;
+        if (nx < 0 || nz < 0 || nx >= GRID || nz >= GRID) continue;
+        const cost = enterCost(nx, nz, e.target);
+        if (!isFinite(cost)) continue;
+        const f = field[tileIdx(nx, nz)];
+        if (!isFinite(f)) continue;
+        const score = cost + f;
+        if (score < bestScore) {
+          bestScore = score;
+          nextGx = nx; nextGz = nz;
+        }
+      }
+
+      // 检查下一格是否有阻挡建筑
+      const nextCell = state.grid[tileIdx(nextGx, nextGz)];
+      if (nextCell && nextCell !== e.target && !nextCell.isObstacle && !nextCell.isTrap && !nextCell.dead) {
+        const dBlocker = dist(e, nextCell);
+        const blockReach = e.def.range + 0.6;
+        if (dBlocker <= blockReach) {
+          if (e.cd <= 0) enemyAttackBuilding(e, nextCell);
+          e.angle = Math.atan2(nextCell.z - e.z, nextCell.x - e.x);
+          continue;
+        }
+      }
+
+      // 朝下一格中心移动
+      const tx = nextGx + 0.5, tz = nextGz + 0.5;
+      const dd = Math.hypot(tx - e.x, tz - e.z);
+      if (dd > 0.05) {
+        const ang = Math.atan2(tz - e.z, tx - e.x);
+        e.angle = ang;
+        e.vx = Math.cos(ang) * speed;
+        e.vz = Math.sin(ang) * speed;
+        e.x += e.vx * dt;
+        e.z += e.vz * dt;
+      }
+    }
+
+    // 清理死亡敌人
+    const before = state.enemies.length;
+    state.enemies = state.enemies.filter(e => e.alive);
+    if (state.enemies.length !== before) {
+      // 可能波次结束
+    }
+  }
+
+  function updateBuildings(dt) {
+    for (const b of state.buildings) {
+      if (b.dead || b.isTrap) continue;
+      if (b.isCore) continue;
+      if (!b.def.dmg) continue;
+      b.cd -= dt;
+      if (b.cd <= 0) {
+        const target = findBuildingTarget(b);
+        if (target) fireBuilding(b, target);
+      }
+      // 核心 hp 同步
+      if (b.isCore) state.coreHp = Math.max(0, Math.ceil(b.hp));
+    }
+  }
+
+  function updateParticles(dt) {
+    for (const p of state.particles) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      if (p.grav) p.vy -= 6 * dt;
+      p.life -= dt;
+    }
+    state.particles = state.particles.filter(p => p.life > 0);
+
+    for (const f of state.floats) {
+      f.y += dt * 1.6;
+      f.life -= dt;
+    }
+    state.floats = state.floats.filter(f => f.life > 0);
+  }
+
+  let lastTime = performance.now();
+  function loop(now) {
+    let dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    state.time += dt;
+    state.shake = Math.max(0, state.shake - dt * 22);
+    state.shakeX = state.shake ? (Math.random() - 0.5) * state.shake : 0;
+    state.shakeY = state.shake ? (Math.random() - 0.5) * state.shake : 0;
+
+    const active = state.mode === 'battle' && !state.paused;
+    const simDt = dt * (active ? state.speed : 0);
+
+    if (active) {
+      // 生成
+      state.waveTime += simDt;
+      while (state.spawnQueue.length && state.spawnQueue[0].t <= state.waveTime) {
+        const q = state.spawnQueue.shift();
+        createEnemy(q.type, q.side);
+      }
+      updateBuildings(simDt);
+      updateEnemies(simDt);
+      updateTraps();
+      updateProjectiles(simDt);
+      updateParticles(simDt);
+
+      // 核心hp显示同步
+      const core = state.buildings.find(b => b.isCore);
+      if (core) state.coreHp = Math.max(0, Math.ceil(core.hp));
+
+      // 检查波次结束
+      if (state.mode === 'battle' && state.spawnQueue.length === 0 && state.enemies.length === 0) {
+        waveCleared();
+      }
+      updateHUD();
+    } else {
+      // 建造/暂停时只更新轻微动画粒子
+      updateParticles(dt * 0.6);
+    }
+
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  // ================= 渲染 =================
+  function render() {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.clearRect(0, 0, VW, VH);
+
+    // 背景
+    const bg = ctx.createLinearGradient(0, 0, 0, VH);
+    bg.addColorStop(0, '#0d1c15');
+    bg.addColorStop(1, '#06100b');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, VW, VH);
+
+    // 预投影地面网格点（25x25）
+    const gp = [];
+    for (let gx = 0; gx <= GRID; gx++) {
+      gp[gx] = [];
+      for (let gz = 0; gz <= GRID; gz++) {
+        gp[gx][gz] = proj(gx, 0, gz);
+      }
+    }
+
+    // 画草地瓦片
+    for (let gz = 0; gz < GRID; gz++) {
+      for (let gx = 0; gx < GRID; gx++) {
+        const p00 = gp[gx][gz], p10 = gp[gx + 1][gz], p11 = gp[gx + 1][gz + 1], p01 = gp[gx][gz + 1];
+        const inBuild = gx >= MIN_BUILD && gx <= MAX_BUILD && gz >= MIN_BUILD && gz <= MAX_BUILD;
+        let col;
+        if (!inBuild) {
+          col = ((gx + gz) & 1) ? '#1d3d27' : '#193521';
+        } else {
+          const checker = (gx + gz) & 1;
+          col = checker ? '#2d5f35' : '#336a3b';
+        }
+        poly([p00, p10, p11, p01], col);
+      }
+    }
+
+    // 网格线
+    ctx.strokeStyle = 'rgba(255,255,255,0.045)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= GRID; i++) {
+      const a = gp[i][0], b = gp[i][GRID];
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      const c = gp[0][i], d = gp[GRID][i];
+      ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
+    }
+
+    // 可建造区域边界提示
+    ctx.strokeStyle = 'rgba(255,209,102,0.22)';
+    ctx.lineWidth = 2;
+    const bc = [proj(MIN_BUILD,0,MIN_BUILD), proj(MAX_BUILD+1,0,MIN_BUILD), proj(MAX_BUILD+1,0,MAX_BUILD+1), proj(MIN_BUILD,0,MAX_BUILD+1)];
+    ctx.beginPath(); ctx.moveTo(bc[0].x, bc[0].y);
+    for (let i = 1; i < 4; i++) ctx.lineTo(bc[i].x, bc[i].y);
+    ctx.closePath(); ctx.stroke();
+
+    // 选中建筑/建造模式范围圈
+    drawRangeIndicators();
+
+    // 悬停建造预览
+    if (state.buildType && state.hoverTile) {
+      drawBuildPreview();
+    }
+
+    // 收集可排序实体：建筑、敌人、障碍
+    const drawables = [];
+    for (const b of state.buildings) {
+      if (b.dead) continue;
+      const p = proj(b.x, 0, b.z);
+      drawables.push({ d: p.d, draw: () => drawBuildingModel(b) });
+    }
+    for (const obs of state.obstacles) {
+      const p = proj(obs.x, 0, obs.z);
+      drawables.push({ d: p.d, draw: () => drawObstacle(obs) });
+    }
+    for (const e of state.enemies) {
+      if (!e.alive) continue;
+      const p = proj(e.x, 0, e.z);
+      drawables.push({ d: p.d, draw: () => drawEnemy(e) });
+    }
+    // 远到近
+    drawables.sort((a, b) => b.d - a.d);
+    drawables.forEach(x => x.draw());
+
+    // 建筑血条（非陷阱）
+    for (const b of state.buildings) {
+      if (b.dead || b.isTrap || b.isCore) continue;
+      if (b.hp < b.maxHp) {
+        const p = proj(b.x, b.type === 'arrow' ? 2.2 : 1.5, b.z);
+        const w = 34, h = 4;
+        ctx.fillStyle = 'rgba(0,0,0,0.68)';
+        ctx.fillRect(p.x - w/2, p.y - 6, w, h);
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(p.x - w/2, p.y - 6, w * (b.hp / b.maxHp), h);
+      }
+    }
+
+    // 弹道与特效
+    drawProjectilesAndParticles();
+
+    // 浮动文字
+    drawFloats();
+
+    // 屏幕边缘敌人方向指示（可选）
+    drawEdgeIndicators();
+  }
+
+  function drawObstacle(obs) {
+    drawShadow(obs.x, obs.z, 0.45, 0.28);
+    if (obs.seed < 0.5) {
+      // 岩石
+      drawBox3D(obs.x, obs.z, 0, 0.72, 0.45, 0.72, '#8b978f', '#68746d', '#505b55');
+      drawBox3D(obs.x, obs.z, 0.45, 0.42, 0.28, 0.42, '#9ba7a0', '#76827b', '#5b6660');
+    } else {
+      // 树
+      drawCyl3D(obs.x, obs.z, 0, 0.16, 0.7, 6, '#6b4728', '#8a5f39', '#4d321b');
+      drawCone3D(obs.x, obs.z, 0.7, 0.55, 1.0, 7, '#1f6b3a', '#154c29');
+    }
+  }
+
+  function drawRangeIndicators() {
+    const b = state.moving || state.selected;
+    if (!b || b.dead || !b.def || !b.def.range) return;
+    const range = b.def.range * (1 + (b.level - 1) * 0.035);
+    const minR = b.def.minRange || 0;
+    const pts = [];
+    for (let i = 0; i <= 48; i++) {
+      const a = (i / 48) * Math.PI * 2;
+      pts.push(proj(b.x + Math.cos(a) * range, 0.03, b.z + Math.sin(a) * range));
+    }
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,209,102,0.75)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // 最小射程
+    if (minR > 0) {
+      ctx.strokeStyle = 'rgba(248,113,113,0.65)';
+      ctx.beginPath();
+      for (let i = 0; i <= 32; i++) {
+        const a = (i / 32) * Math.PI * 2;
+        const p = proj(b.x + Math.cos(a) * minR, 0.03, b.z + Math.sin(a) * minR);
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawBuildPreview() {
+    const typeKey = state.buildType;
+    const def = BUILDINGS[typeKey];
+    const gx = Math.floor(state.hoverTile.x), gz = Math.floor(state.hoverTile.z);
+    const valid = canPlaceAt(typeKey, gx, gz) && state.gold >= def.cost;
+    const p = proj(gx + 0.5, 0, gz + 0.5);
+    const quad = [proj(gx,0,gz), proj(gx+1,0,gz), proj(gx+1,0,gz+1), proj(gx,0,gz+1)];
+    poly(quad, valid ? 'rgba(74,222,128,0.32)' : 'rgba(248,113,113,0.32)', valid ? '#4ade80' : '#f87171', 2);
+    if (def.range) {
+      ctx.save();
+      ctx.strokeStyle = valid ? 'rgba(255,209,102,0.65)' : 'rgba(248,113,113,0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      for (let i = 0; i <= 40; i++) {
+        const a = (i / 40) * Math.PI * 2;
+        const pp = proj(gx + 0.5 + Math.cos(a) * def.range, 0.04, gz + 0.5 + Math.sin(a) * def.range);
+        if (i === 0) ctx.moveTo(pp.x, pp.y); else ctx.lineTo(pp.x, pp.y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    // 预览图标
+    ctx.save();
+    ctx.font = '20px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = valid ? '#fff' : '#fca5a5';
+    ctx.fillText(def.icon, p.x, p.y - 14);
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillStyle = state.gold >= def.cost ? '#ffd166' : '#f87171';
+    ctx.fillText(`${def.cost}`, p.x, p.y + 8);
+    ctx.restore();
+  }
+
+  function drawProjectilesAndParticles() {
+    // 弹道
+    for (const pr of state.projectiles) {
+      if (pr.kind === 'ring') {
+        const k = pr.age / (pr.life || 0.3);
+        const r = (pr.radius || 0.4) + ((pr.maxRadius || 2) - (pr.radius || 0.4)) * k;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - k);
+        ctx.strokeStyle = pr.color;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        for (let i = 0; i <= 32; i++) {
+          const a = (i / 32) * Math.PI * 2;
+          const pp = proj(pr.x + Math.cos(a) * r, 0.06, pr.z + Math.sin(a) * r);
+          if (i === 0) ctx.moveTo(pp.x, pp.y); else ctx.lineTo(pp.x, pp.y);
+        }
+        ctx.stroke();
+        ctx.restore();
+        continue;
+      }
+      if (pr.kind === 'slash') {
+        const pp = proj(pr.x, pr.y, pr.z);
+        const k = pr.age / pr.maxLife;
+        ctx.save();
+        ctx.globalAlpha = 1 - k;
+        ctx.translate(pp.x, pp.y);
+        ctx.rotate(pr.angle || 0);
+        ctx.strokeStyle = pr.color;
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(0, 0, 16 + k * 8, -0.8, 0.9); ctx.stroke();
+        ctx.restore();
+        continue;
+      }
+      const pp = proj(pr.x, pr.y, pr.z);
+      if (pr.kind === 'arrow') {
+        const tp = proj(pr.target.x, 0.6, pr.target.z);
+        const ang = Math.atan2(tp.y - pp.y, tp.x - pp.x);
+        ctx.save();
+        ctx.translate(pp.x, pp.y);
+        ctx.rotate(ang);
+        ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-10, 0); ctx.lineTo(6, 0); ctx.stroke();
+        ctx.fillStyle = '#bae6fd';
+        ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(1, -3); ctx.lineTo(1, 3); ctx.fill();
+        ctx.restore();
+      } else if (pr.kind === 'rocket') {
+        const tp = proj(pr.target.x, pr.target.def.height || 2.3, pr.target.z);
+        const ang = Math.atan2(tp.y - pp.y, tp.x - pp.x);
+        ctx.save();
+        ctx.translate(pp.x, pp.y);
+        ctx.rotate(ang);
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.roundRect(-8, -2.5, 16, 5, 2); ctx.fill();
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(13, -3); ctx.lineTo(13, 3); ctx.fill();
+        ctx.fillStyle = 'rgba(251,146,60,0.7)';
+        ctx.beginPath(); ctx.arc(-9, 0, 3 + Math.random() * 2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      } else if (pr.kind === 'bolt') {
+        ctx.save();
+        ctx.shadowColor = '#c084fc'; ctx.shadowBlur = 12;
+        ctx.fillStyle = '#f3e8ff';
+        ctx.beginPath(); ctx.arc(pp.x, pp.y, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#a855f7';
+        ctx.beginPath(); ctx.arc(pp.x, pp.y, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      } else if (pr.kind === 'cannonball' || pr.kind === 'mortar') {
+        // 阴影
+        const sp = proj(pr.x, 0.03, pr.z);
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.beginPath(); ctx.ellipse(sp.x, sp.y, 6, 3, 0, 0, Math.PI * 2); ctx.fill();
+        // 弹体
+        ctx.save();
+        ctx.fillStyle = pr.kind === 'mortar' ? '#f97316' : '#fbbf24';
+        ctx.shadowColor = '#f59e0b'; ctx.shadowBlur = 8;
+        ctx.beginPath(); ctx.arc(pp.x, pp.y, pr.kind === 'mortar' ? 7 : 5.5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // 粒子
+    for (const p of state.particles) {
+      const pp = proj(p.x, p.y, p.z);
+      const a = Math.max(0, Math.min(1, p.life / p.maxLife));
+      ctx.globalAlpha = a;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(pp.x, pp.y, p.size * (0.5 + a * 0.7), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawFloats() {
+    for (const f of state.floats) {
+      const pp = proj(f.x, f.y, f.z);
+      const a = Math.max(0, Math.min(1, f.life / f.maxLife));
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = f.color;
+      ctx.font = `bold ${f.size}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+      ctx.fillText(f.text, pp.x, pp.y);
+      ctx.restore();
+    }
+  }
+
+  function drawEdgeIndicators() {
+    // 简单在屏幕边缘显示敌人数量方向
+    const counts = { n: 0, s: 0, e: 0, w: 0 };
+    for (const e of state.enemies) {
+      if (!e.alive) continue;
+      if (e.z < 4) counts.n++;
+      else if (e.z > GRID - 4) counts.s++;
+      else if (e.x < 4) counts.w++;
+      else if (e.x > GRID - 4) counts.e++;
+    }
+    ctx.save();
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fca5a5';
+    if (counts.n) ctx.fillText(`北 ${counts.n}`, VW * 0.5, 104);
+    if (counts.s) ctx.fillText(`南 ${counts.s}`, VW * 0.5, VH - 52);
+    if (counts.w) ctx.fillText(`西 ${counts.w}`, 60, VH * 0.5);
+    if (counts.e) ctx.fillText(`东 ${counts.e}`, VW - 60, VH * 0.5);
+    ctx.restore();
+  }
+
+  // ================= 交互与建造 =================
+  function canPlaceAt(typeKey, gx, gz) {
+    if (gx < MIN_BUILD || gx > MAX_BUILD || gz < MIN_BUILD || gz > MAX_BUILD) return false;
+    const def = BUILDINGS[typeKey];
+    if (!def) return false;
+    const cell = state.grid[tileIdx(gx, gz)];
+    if (cell) return false;
+    // 与核心保持一格？允许任意空位，但核心占 11..12
+    return true;
+  }
+
+  function tryPlaceBuilding(gx, gz) {
+    if (state.mode !== 'build') { toast('战斗中不能建造'); return; }
+    const typeKey = state.buildType;
+    if (!typeKey) return;
+    const def = BUILDINGS[typeKey];
+    if (!canPlaceAt(typeKey, gx, gz)) { toast('这里不能建造'); return; }
+    if (state.gold < def.cost) { toast('金币不足'); return; }
+    state.gold -= def.cost;
+    const b = addBuilding(typeKey, gx, gz, 1, false);
+    b.invested = def.cost;
+    addExplosion(gx + 0.5, gz + 0.5, '#a3e635', 8);
+    state.mapVersion++;
+    state.flowCache = {};
+    buildFlowCacheAll();
+    updateHUD();
+    renderBuildButtons();
+    if (state.selected === b) renderInfoPanel();
+  }
+
+  function selectBuildingAt(gx, gz) {
+    const cell = state.grid[tileIdx(gx, gz)];
+    if (cell && !cell.isObstacle && !cell.isTrap && !cell.dead) {
+      state.selected = cell;
+      state.buildType = null;
+      renderBuildButtons();
+      renderInfoPanel();
+      return true;
+    }
+    if (cell && cell.isTrap) {
+      // 点陷阱可以查看/出售
+      state.selected = cell;
+      state.buildType = null;
+      renderBuildButtons();
+      renderInfoPanel();
+      return true;
+    }
+    return false;
+  }
+
+  function moveBuildingTo(b, gx, gz) {
+    if (gx < MIN_BUILD || gx > MAX_BUILD || gz < MIN_BUILD || gz > MAX_BUILD) return false;
+    const cell = state.grid[tileIdx(gx, gz)];
+    if (cell) return false;
+    removeBuildingFromGrid(b);
+    b.gx = gx; b.gz = gz;
+    b.x = gx + 0.5; b.z = gz + 0.5;
+    placeBuildingOnGrid(b);
+    state.mapVersion++;
+    state.flowCache = {};
+    buildFlowCacheAll();
+    state.moving = null;
+    renderInfoPanel();
+    updateHUD();
+    return true;
+  }
+
+  // ================= UI 渲染与绑定 =================
+  const buildGrid = document.getElementById('build-grid');
+  const buildTip = document.getElementById('build-tip');
+  const buildCancel = document.getElementById('build-cancel');
+  const infoPanel = document.getElementById('info-panel');
+
+  function renderBuildButtons() {
+    buildGrid.innerHTML = '';
+    const groups = [
+      { title: '防御', keys: ['cannon', 'arrow', 'mortar', 'airdef', 'mage', 'garrison'] },
+      { title: '城墙', keys: ['wall'] },
+      { title: '陷阱', keys: ['bombTrap', 'springTrap', 'frostTrap', 'airTrap'] }
+    ];
+    groups.forEach(g => {
+      g.keys.forEach(key => {
+        const def = BUILDINGS[key];
+        const btn = document.createElement('div');
+        btn.className = 'build-btn' + (state.buildType === key ? ' selected' : '') + (state.gold < def.cost ? ' poor' : '');
+        btn.innerHTML = `
+          <div class="ico">${def.icon}</div>
+          <div class="nm">${def.name}</div>
+          <div class="cost">${def.cost}</div>
+          <div class="sub">${def.target === 'air' ? '对空' : def.target === 'ground' ? '对地' : def.target === 'both' ? '地空' : (def.trap ? '触发' : '')}</div>
+        `;
+        btn.onclick = () => {
+          if (state.mode !== 'build') { toast('战斗中不能建造'); return; }
+          if (state.buildType === key) {
+            state.buildType = null;
+          } else {
+            state.buildType = key;
+            state.selected = null;
+            state.moving = null;
+            buildTip.textContent = `${def.name}：${def.desc || ''}（射程/范围 ${def.range || def.splash || '-'}）`;
+          }
+          buildCancel.style.display = state.buildType ? 'inline' : 'none';
+          renderBuildButtons();
+          renderInfoPanel();
+        };
+        buildGrid.appendChild(btn);
+      });
+    });
+    buildCancel.style.display = state.buildType ? 'inline' : 'none';
+    if (!state.buildType) buildTip.textContent = '选择建筑后点击草地格子放置；可随时取消。';
+  }
+
+  buildCancel.onclick = () => {
+    state.buildType = null;
+    state.moving = null;
+    renderBuildButtons();
+    renderInfoPanel();
+  };
+
+  function renderInfoPanel() {
+    if (!state.selected || state.selected.dead) {
+      infoPanel.classList.remove('show');
+      return;
+    }
+    const b = state.selected;
+    const def = b.def;
+    infoPanel.classList.add('show');
+
+    let stats = '';
+    if (b.isTrap) {
+      stats = `<div class="stat">类型：<b>触发陷阱</b><br>伤害：<b>${def.dmg}</b><br>作用范围：<b>${def.splash || 1.8}</b><br>${def.desc}</div>`;
+    } else {
+      const lvlMul = Math.pow(1.24, b.level - 1);
+      const dmgShow = def.dmg ? Math.round(def.dmg * lvlMul) : '-';
+      stats = `
+        <div class="stat">
+          等级：<b>Lv.${b.level} / ${b.maxLevel}</b><br>
+          ${b.isCore ? '' : `生命：<b>${Math.ceil(b.hp)} / ${b.maxHp}</b><br>`}
+          ${def.dmg ? `伤害：<b>${dmgShow}</b> · 攻速：<b>${def.cd}s</b><br>` : ''}
+          ${def.range ? `射程：<b>${def.range}</b>${def.minRange ? ` · 最小：<b>${def.minRange}</b>` : ''}<br>` : ''}
+          目标：<b>${def.target === 'air' ? '仅空中' : def.target === 'ground' ? '仅地面' : def.target === 'both' ? '地面+空中' : '建筑/阻挡'}</b><br>
+          ${def.pref ? `偏好：<b>${{nearest:'最近',weakest:'最弱',cluster:'密集'}[def.pref] || def.pref}</b><br>` : ''}
+        </div>
+      `;
+    }
+
+    let actions = '';
+    if (!b.isCore && !b.isTrap) {
+      if (b.level < b.maxLevel) {
+        const upCost = Math.round(def.cost * 0.82 * Math.pow(1.36, b.level - 1));
+        actions += `<button class="btn gold" id="info-upgrade">升级 ${upCost}金</button>`;
+      }
+      const sellVal = Math.round(b.invested * 0.7);
+      actions += `<button class="btn" id="info-move">移动</button>`;
+      actions += `<button class="btn red" id="info-sell">出售 +${sellVal}</button>`;
+    } else if (b.isTrap) {
+      const sellVal = Math.round(b.invested * 0.5);
+      actions += `<button class="btn red" id="info-sell">拆除 +${sellVal}</button>`;
+    }
+    actions += `<button class="btn" id="info-close" style="flex:1 1 100%">关闭</button>`;
+
+    infoPanel.innerHTML = `
+      <h3><span>${def.icon} ${def.name}</span><span style="font-size:10px;color:#9ee0b3">Lv.${b.level}</span></h3>
+      ${stats}
+      <div class="actions">${actions}</div>
+    `;
+
+    const upBtn = document.getElementById('info-upgrade');
+    if (upBtn) upBtn.onclick = () => {
+      const cost = Math.round(def.cost * 0.82 * Math.pow(1.36, b.level - 1));
+      if (state.gold < cost) { toast('金币不足'); return; }
+      state.gold -= cost;
+      b.level++;
+      b.invested += cost;
+      const mul = 1.28;
+      b.maxHp = Math.round(b.maxHp * mul);
+      b.hp = b.maxHp;
+      state.mapVersion++;
+      buildFlowCacheAll();
+      addExplosion(b.x, b.z, '#ffd166', 10);
+      toast(`${def.name} 升到 Lv.${b.level}`);
+      updateHUD();
+      renderBuildButtons();
+      renderInfoPanel();
+    };
+    const sellBtn = document.getElementById('info-sell');
+    if (sellBtn) sellBtn.onclick = () => {
+      removeBuilding(b, true);
+      updateHUD();
+      renderBuildButtons();
+      renderInfoPanel();
+    };
+    const moveBtn = document.getElementById('info-move');
+    if (moveBtn) moveBtn.onclick = () => {
+      state.moving = b;
+      state.buildType = null;
+      state.selected = null;
+      renderBuildButtons();
+      renderInfoPanel();
+      toast('点击新位置移动建筑');
+    };
+    const closeBtn = document.getElementById('info-close');
+    if (closeBtn) closeBtn.onclick = () => {
+      state.selected = null;
+      state.moving = null;
+      renderInfoPanel();
+    };
+  }
+
+  function updateHUD() {
+    const lvl = state.level;
+    document.getElementById('pill-level').textContent = lvl ? lvl.name : '未选择关卡';
+    document.getElementById('pill-gold').textContent = Math.floor(state.gold);
+    document.getElementById('pill-core').textContent = Math.max(0, Math.ceil(state.coreHp));
+    let waveText = '';
+    if (!lvl) waveText = '—';
+    else if (lvl.sandbox) waveText = `无尽 第 ${state.waveIdx + (state.mode === 'battle' ? 1 : 0)} 波`;
+    else waveText = `波次 ${Math.min(state.waveIdx + (state.mode === 'battle' ? 1 : 0), lvl.waves.length)} / ${lvl.waves.length}`;
+    document.getElementById('pill-wave').textContent = waveText;
+
+    const startBtn = document.getElementById('btn-start-wave');
+    if (state.mode === 'build') {
+      startBtn.disabled = false;
+      startBtn.textContent = `开始第 ${state.waveIdx + 1} 波`;
+    } else if (state.mode === 'battle') {
+      startBtn.disabled = true;
+      startBtn.textContent = '战斗中...';
+    } else {
+      startBtn.disabled = true;
+      startBtn.textContent = '已结束';
+    }
+    document.getElementById('btn-pause').textContent = state.paused ? '继续' : '暂停';
+    document.getElementById('btn-speed').textContent = `速度 ${state.speed}x`;
+  }
+
+  // ================= 画布指针交互 =================
+  let pointers = new Map();
+  let dragState = null;
+  let pinchStartDist = 0;
+  let pinchStartZoom = 33;
+
+  function canvasPoint(e) {
+    const rect = canvas.getBoundingClientRect();
+    return { sx: e.clientX - rect.left, sy: e.clientY - rect.top };
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture?.(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 1) {
+      const pt = canvasPoint(e);
+      dragState = {
+        id: e.pointerId,
+        startX: pt.sx, startY: pt.sy,
+        lastX: pt.sx, lastY: pt.sy,
+        moved: false
+      };
+    } else if (pointers.size === 2) {
+      const arr = [...pointers.values()];
+      pinchStartDist = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+      pinchStartZoom = cam.zoom;
+      dragState = null;
+    }
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    if (pointers.has(e.pointerId)) {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    const pt = canvasPoint(e);
+    // 更新悬停瓦片
+    const w = screenToWorld(pt.sx, pt.sy);
+    state.hoverTile = w;
+
+    if (pointers.size === 2) {
+      const arr = [...pointers.values()];
+      const d = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+      if (pinchStartDist > 0) {
+        cam.zoom = Math.max(16, Math.min(72, pinchStartZoom * (d / pinchStartDist)));
+      }
+      return;
+    }
+
+    if (dragState && dragState.id === e.pointerId) {
+      const dx = pt.sx - dragState.lastX;
+      const dy = pt.sy - dragState.lastY;
+      if (!dragState.moved && Math.hypot(pt.sx - dragState.startX, pt.sy - dragState.startY) > 7) {
+        dragState.moved = true;
+      }
+      if (dragState.moved) {
+        const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+        const sp = Math.sin(cam.pitch);
+        const drx = dx / cam.zoom;
+        const drz = (dy / cam.zoom) / sp;
+        const ddx = drx * cy + drz * sy;
+        const ddz = -drx * sy + drz * cy;
+        cam.x = Math.max(0, Math.min(GRID, cam.x - ddx));
+        cam.z = Math.max(0, Math.min(GRID, cam.z - ddz));
+      }
+      dragState.lastX = pt.sx;
+      dragState.lastY = pt.sy;
+    }
+  });
+
+  function endPointer(e) {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    if (dragState && dragState.id === e.pointerId) {
+      const pt = canvasPoint(e);
+      const wasDrag = dragState.moved;
+      dragState = null;
+      if (!wasDrag && state.mode !== 'menu') {
+        handleCanvasClick(pt.sx, pt.sy);
+      }
+    }
+    if (pointers.size < 2) pinchStartDist = 0;
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const factor = e.deltaY > 0 ? 0.9 : 1.1;
+    cam.zoom = Math.max(16, Math.min(72, cam.zoom * factor));
+  }, { passive: false });
+
+  function handleCanvasClick(sx, sy) {
+    const w = screenToWorld(sx, sy);
+    const gx = Math.floor(w.x), gz = Math.floor(w.z);
+    if (gx < 0 || gz < 0 || gx >= GRID || gz >= GRID) return;
+
+    if (state.moving) {
+      const ok = moveBuildingTo(state.moving, gx, gz);
+      if (ok) toast('移动成功');
+      else toast('该位置不可放置');
+      return;
+    }
+
+    if (state.buildType) {
+      tryPlaceBuilding(gx, gz);
+      return;
+    }
+
+    // 选择建筑
+    if (selectBuildingAt(gx, gz)) return;
+    // 点击空地取消选择
+    state.selected = null;
+    renderInfoPanel();
+  }
+
+  // ================= 顶栏按钮 =================
+  document.getElementById('btn-start-wave').onclick = startWave;
+  document.getElementById('btn-pause').onclick = () => {
+    if (state.mode === 'battle') {
+      state.paused = !state.paused;
+      updateHUD();
+    }
+  };
+  document.getElementById('btn-speed').onclick = () => {
+    state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 3 : 1;
+    updateHUD();
+  };
+  document.getElementById('btn-rot-l').onclick = () => { cam.yaw -= Math.PI / 12; };
+  document.getElementById('btn-rot-r').onclick = () => { cam.yaw += Math.PI / 12; };
+  document.getElementById('btn-zoom-in').onclick = () => { cam.zoom = Math.min(72, cam.zoom * 1.15); };
+  document.getElementById('btn-zoom-out').onclick = () => { cam.zoom = Math.max(16, cam.zoom * 0.87); };
+  document.getElementById('btn-menu').onclick = () => showLevelModal();
+  document.getElementById('btn-help').onclick = () => showHelpModal();
+
+  // ================= 弹窗 =================
+  const modalLayer = document.getElementById('modal-layer');
+  const modalBox = document.getElementById('modal-box');
+
+  function showLevelModal() {
+    modalLayer.classList.remove('hidden');
+    modalBox.innerHTML = `
+      <h2>选择关卡</h2>
+      <div class="modal-sub">10个战役关卡 + 自由沙盒无尽模式 · 点击卡片开始</div>
+      <div class="level-grid" id="level-grid"></div>
+      <button class="big-btn sec" id="modal-close">返回当前战场</button>
+    `;
+    const grid = document.getElementById('level-grid');
+    LEVELS.forEach((lvl, idx) => {
+      const card = document.createElement('div');
+      card.className = 'level-card' + (lvl.sandbox ? ' sandbox' : '');
+      const diffCls = lvl.sandbox ? 'diff-sandbox' : lvl.diff === '简单' ? 'diff-easy' : lvl.diff === '普通' ? 'diff-normal' : 'diff-hard';
+      card.innerHTML = `
+        <div class="level-top">
+          <div class="level-name">${lvl.name}</div>
+          <span class="level-diff ${diffCls}">${lvl.diff}</span>
+        </div>
+        <div class="level-desc">${lvl.desc}</div>
+        <div class="level-meta">${lvl.sandbox ? '无限波次 · 5000 启动金币' : `${lvl.waves.length} 波 · 初始 ${lvl.startGold} 金`}</div>
+      `;
+      card.onclick = () => startLevel(idx);
+      grid.appendChild(card);
+    });
+    document.getElementById('modal-close').onclick = () => {
+      if (state.level) modalLayer.classList.add('hidden');
+      else toast('请先选择一个关卡');
+    };
+  }
+
+  function showHelpModal() {
+    modalLayer.classList.remove('hidden');
+    modalBox.innerHTML = `
+      <h2>玩法与建筑指南</h2>
+      <div class="modal-sub">核心机制与兵种克制</div>
+      <div class="guide-list">
+        <b>基本流程：</b>建造阶段布置防御 → 点击「开始第X波」迎敌 → 击退后获得金币并继续强化。<br>
+        <b>核心：</b>地图中央的大本营，被摧毁即失败。<br>
+        <b>城墙：</b>阻挡地面敌人，迫使其绕路或高成本破墙；空中单位无视城墙。<br>
+        <b>加农炮：</b>高单体对地伤害，性价比高，不能打空中。<br>
+        <b>箭塔：</b>射速快，可对地也对空，均衡主力。<br>
+        <b>迫击炮：</b>超远范围溅射，有最小射程盲区，需前排保护。<br>
+        <b>防空火箭：</b>只攻击空中目标，对气球/飞龙高伤。<br>
+        <b>雷霆法塔：</b>地空通吃并带连锁闪电，适合清理密集。<br>
+        <b>城防守军：</b>近战守卫拦截周边地面敌人，可吸引火力。<br>
+        <b>陷阱：</b>一次性触发，分为炸弹（对地范围）、弹簧（击退高伤）、冰冻（减速）、防空雷（对空）。<br>
+        <b>操作：</b>拖动平移视角，双指/滚轮缩放，旋转按钮调整视角；点击建筑可升级/出售/移动；战斗中可暂停或加速。
+      </div>
+      <button class="big-btn" id="help-close">知道了</button>
+    `;
+    document.getElementById('help-close').onclick = () => modalLayer.classList.add('hidden');
+  }
+
+  function showResultModal(win) {
+    modalLayer.classList.remove('hidden');
+    const lvl = state.level;
+    modalBox.innerHTML = `
+      <h2>${win ? '🏆 防线固若金汤' : '💀 核心失守'}</h2>
+      <div class="modal-sub">${lvl ? lvl.name : ''}</div>
+      <div class="guide-list">
+        ${win ? '所有波次已被击退，大本营安全！' : '大本营被敌人摧毁，调整防线再试一次。'}<br>
+        最终金币：<b>${Math.floor(state.gold)}</b> · 核心耐久：<b>${Math.max(0, Math.ceil(state.coreHp))}</b>
+      </div>
+      <button class="big-btn" id="res-retry">重玩本关</button>
+      ${!lvl.sandbox && win && state.levelIdx < LEVELS.length - 2 ? `<button class="big-btn" id="res-next">下一关</button>` : ''}
+      <button class="big-btn sec" id="res-menu">返回关卡选择</button>
+    `;
+    document.getElementById('res-retry').onclick = () => startLevel(state.levelIdx);
+    const nextBtn = document.getElementById('res-next');
+    if (nextBtn) nextBtn.onclick = () => startLevel(state.levelIdx + 1);
+    document.getElementById('res-menu').onclick = showLevelModal;
+  }
+
+  // ================= 启动 =================
+  updateHUD();
+  renderBuildButtons();
+  renderInfoPanel();
+  showLevelModal();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
